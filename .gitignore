@@ -1,0 +1,7 @@
+node_modules/
+dist/
+server-rs/target/
+.env*
+assets/kit-cidade/
+assets/retro-town/
+polygame/
