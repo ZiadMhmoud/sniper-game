@@ -31,3 +31,5 @@
 - **أصوات Mixkit** (`public/assets/sfx/mixkit/`، 5 ملفات mp3، ~800 ك): Game gun shot (1662)، Shatter shot explosion (1693)، Dramatic metal explosion impact (1687)، Explosion hit (1704)، Low airplane flying over (1579) من mixkit.co، رخصة Mixkit Sound Effects Free License (استخدام مجاني من غير نسب).
 
 - **سلاح الـAWP** (`public/assets/weapons/awp.glb`، 13 ميجا): من github.com/kevingil/open-strike (`assets/generated/weapons/awp.glb`). الريبو MIT بس الموديل نفسه مصدره مش متأكد (ASSET_LICENSES.md هناك بتقول إن حقوق الموديلات المستوردة مش متأكدة). **متنشرش اللعبة بيه قبل ما تتأكد من الرخصة.** القناصة الأصلية بالكود لسه في `rifle.js` (`buildDragunov`) كاحتياطي.
+
+- **خامة الخشونة (roughness)** (`public/assets/three-textures/brick_roughness.jpg`، 230 ك): من مستودع github.com/mrdoob/three.js (`examples/textures/brick_roughness.jpg`، tag r170، رخصة MIT). بتكسر لمعان الحيطان في props.js.

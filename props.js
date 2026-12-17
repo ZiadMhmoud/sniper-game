@@ -2,13 +2,16 @@
 import * as THREE from 'three';
 import { bake } from './bake.js';
 
+// roughness variation from three.js' brick set (public/assets/three-textures): breaks up the uniform sheen
+const rough = new THREE.TextureLoader().load('assets/three-textures/brick_roughness.jpg');
+rough.wrapS = rough.wrapT = THREE.RepeatWrapping;
 const random = (a, b) => a + Math.random() * (b - a);
 function texture(size, draw) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   draw(c.getContext('2d'), size);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-  return new THREE.MeshLambertMaterial({ map: t });
+  return new THREE.MeshStandardMaterial({ map: t, roughnessMap: rough, roughness: .95, metalness: 0 });
 }
 const grain = (g, size, n) => { for (let i = 0; i < n; i++) { g.fillStyle = i % 2 ? '#ffffff12' : '#00000018'; g.fillRect(random(0, size), random(0, size), random(1, 4), random(1, 3)); } };
 const bricks = (g, x0, y0, w, h) => {

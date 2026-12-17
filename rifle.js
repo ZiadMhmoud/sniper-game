@@ -10,7 +10,7 @@ const SCALE = 1.25, OFFSET = new THREE.Vector3(-.09, 1.12, .52);   // model is 1
 export function buildRifle() {
   const g = new THREE.Group();
   new GLTFLoader().loadAsync("assets/weapons/awp.glb").then(({ scene }) => {
-    scene.rotation.y = Math.PI;
+    scene.rotation.x = Math.PI / 2;   // the file's WeaponGrip node leaves the muzzle on +Y and the scope on -Z: tip it so the muzzle is +Z and up is +Y
     scene.scale.setScalar(SCALE);
     scene.position.copy(OFFSET);
     scene.traverse(o => { o.castShadow = o.receiveShadow = true; });
