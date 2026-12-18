@@ -160,6 +160,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ROOF, ROOF_GAP, STREET_Y, COVER, SCENERY, BRIDGE, PERCH, ROOM } from './map.js';
 import { loadCharacter } from './character.js';
 import { buildRifle } from './rifle.js';
+import { GUNS } from './menu-data.js';
 import { egypt } from './egypt.js';
 import { dress as dressProp, roomTrim } from './props.js';
 import { makePlanes } from './planes.js';
@@ -476,14 +477,15 @@ const foe = figure(0x7a2f28);
 foe.position.set(1.5, 0, 30); foe.rotation.y = Math.PI;
 
 // ---------- real characters ----------
-function dress(figureGroup, tint) {
-  loadCharacter('Swat.fbx', buildRifle(), tint).then(c => {
+function dress(figureGroup, tint, skin) {
+  loadCharacter('Swat.fbx', buildRifle(skin), tint).then(c => {
     figureGroup.add(c);
     figureGroup.userData.character = c;
     for (const p of figureGroup.userData.placeholder) { p.material.visible = false; p.castShadow = false; } // still hit by rays
   }, e => { console.error(e); failed(); });
 }
-dress(me);
+let equipped; try { equipped = GUNS[JSON.parse(localStorage.getItem('sniper.session'))?.loadout?.weapon]?.skin; } catch {}   // the weapon picked in the menu
+dress(me, undefined, equipped);
 dress(foe, 0xff8a7a);
 
 // ?online plays a person (through server.js) instead of the bot; ?online=ws://address:2567 for another machine

@@ -7,9 +7,36 @@ const metal = mat(0x22252a), wood = mat(0xa8481c), leather = mat(0x4a2c1c), stee
 
 // AWP model (public/assets/weapons/awp.glb) fitted into the rifle space below; the code-built Dragunov is the fallback
 const SCALE = 1.25, OFFSET = new THREE.Vector3(-.09, 1.12, .52);   // model is 1.15 long, muzzle toward -Z; grip lands at (-.09,1.045,.23)
-export function buildRifle() {
+// "flag" skin: the stock + forend mesh (material aiStandardSurface5SG) is painted from the US flag SVG (hjnilsson/country-flags, public domain), projected from the side by position:
+// stars on the stock (z > FLAG_SPLIT), stripes on the forend. The model's own UVs are one packed atlas, so they can't carry a flag.
+const FLAG_SPLIT = .12;
+const flagTex = () => new Promise((ok, no) => {
+  const img = new Image(), c = document.createElement('canvas'); c.width = 2048; c.height = 1024;
+  img.onerror = no;
+  img.onload = () => {
+    const x = c.getContext('2d');
+    x.drawImage(img, 0, 0, 2964, 2100, 0, 0, 1024, 1024);        // left half: star field
+    x.drawImage(img, 2964, 2100, 4446, 1800, 1024, 0, 1024, 1024); // right half: stripes
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; ok(t);
+  };
+  img.src = 'assets/skins/us-flag.svg';
+});
+function flagify(m, flag) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.flag = { value: flag };
+    sh.vertexShader = 'varying vec3 vP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position;');
+    sh.fragmentShader = 'varying vec3 vP; uniform sampler2D flag;\n' + sh.fragmentShader.replace('#include <map_fragment>', `
+      bool stock = vP.z > ${FLAG_SPLIT.toFixed(2)};
+      vec2 fuv = vec2(stock ? fract((vP.z - ${FLAG_SPLIT.toFixed(2)}) / .2) * .5 : .5 + (vP.z + .11) / .23 * .5, (vP.y + .11) / .14);
+      diffuseColor *= texture2D(flag, fuv);`);
+  };
+}
+
+export function buildRifle(skin) {
   const g = new THREE.Group();
-  new GLTFLoader().loadAsync("assets/weapons/awp.glb").then(({ scene }) => {
+  const flag = skin === 'flag' ? flagTex().catch(() => null) : Promise.resolve(null);   // a failed skin leaves the plain AWP
+  Promise.all([new GLTFLoader().loadAsync("assets/weapons/awp.glb"), flag]).then(([{ scene }, flag]) => {
+    if (flag) scene.traverse(o => { if (o.isMesh && o.material.name === 'aiStandardSurface5SG') flagify(o.material, flag); });
     scene.rotation.x = Math.PI / 2;   // the file's WeaponGrip node leaves the muzzle on +Y and the scope on -Z: tip it so the muzzle is +Z and up is +Y
     scene.scale.setScalar(SCALE);
     scene.position.copy(OFFSET);

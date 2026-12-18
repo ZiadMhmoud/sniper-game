@@ -177,7 +177,8 @@ function renderWeapon() {
   }));
   const img = $('gimg');
   img.className = 'gunimg' + (g.img ? ' svd' : '');
-  img.textContent = g.img ? '' : 'صورة السلاح';
+  img.textContent = g.img || g.pic ? '' : 'صورة السلاح';
+  img.style.background = g.pic ? `url(${g.pic}) 26px -120px / 340px auto no-repeat #e8ecf4` : '';
   $('gstats').innerHTML = g.v.map((v, k) => `<div><span>${STAT_LABELS[k]}</span><div class="bar"><i style="width:${v}%"></i></div><b>${v}</b></div>`).join('');
   $('gact').textContent = label('weapon', i, g.price);
   $('gact').disabled = me.loadout.weapon === i;

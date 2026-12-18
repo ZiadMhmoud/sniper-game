@@ -10,8 +10,11 @@ export const OUTFITS = [
 ];
 export const GUNS = [
   { name: 'دراجونوف SVD', price: 0, v: [70, 50, 60], img: true },
-  { name: 'بندقية 2 (اسم مؤقت)', price: 400, v: [55, 70, 55] },
-  { name: 'بندقية 3 (اسم مؤقت)', price: 400, v: [60, 45, 75] },
+  { name: 'الكاسر', price: 400, v: [75, 55, 65], pic: 'assets/weapons/q-guns50-sniperrifle-1.png' },
+  { name: 'العقرب', price: 800, v: [82, 62, 72], pic: 'assets/weapons/q-guns50-sniperrifle-3.png' },
+  { name: 'النمر', price: 1300, v: [89, 70, 80], pic: 'assets/weapons/q-guns50-sniperrifle-2.png' },
+  { name: 'الملك', price: 2000, v: [96, 80, 90], pic: 'assets/weapons/q-guns50-sniperrifle-5.png' },
+  { name: 'AWP العلم', price: 2500, v: [98, 85, 92], pic: 'assets/skins/awp-flag.png', skin: 'flag' },   // the in-game AWP with a skin
 ];
 export const STAT_LABELS = ['المدى', 'سرعة التعبئة', 'ثبات اليد'];
 export const START = { loadout: { char: 0, outfit: 0, weapon: 0 }, owned: { char: [0], outfit: [0, 2], weapon: [0] }, missions: [0, 0, 0] };
