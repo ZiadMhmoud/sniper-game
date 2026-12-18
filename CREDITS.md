@@ -26,6 +26,7 @@
 - **أصوات الخبط** (public/assets/sfx، 23 ملف، 240 ك): Kenney «Impact Sounds» 1.0، رخصة CC0 (kenney.nl)، من مستودع github.com/mge372585-png/kenney-audio-packs. اتاخد منها 7 مجموعات بس. نص الرخصة في assets/kenney-impact/License.txt.
 - ملحوظة: صوت الطلقة والانفجار (sfx.js) متركّب بالكود (ضوضاء + نبضة واطية + صدى) على طبقة من خبطات Kenney مبطّأة، لأنه مفيش على GitHub طلقة ولا عربيات برخصة صالحة. مستودع Gl1ch5/assets-for-ai-agents فيه أصوات مسحوبة من Crysis/Far Cry من غير رخصة: متستخدمش.
 
+- **أصوات الشارع والعصافير** (`public/assets/sfx/ambience/street.mp3` و`birds.mp3`، 4.3 ميجا): من مستودع github.com/remvze/moodist (`busy-street` و`birds`). المستودع MIT، بس الأصوات نفسها بتقول إنها إما رخصة Pixabay أو CC0 من غير تحديد لكل ملف: مسموحة في اللعبة لكن اتأكد من الرخصة بتاعة الملفين دول قبل النشر.
 - **أصوات الطلقات والانفجار** (`public/assets/sfx/gun/`، 6 ملفات ogg، ~140 ك): من حزم Lavender CC0 (`100-CC0-SFX/shot_01,02` و`explosion`، و`25-CC0-bang-sfx/shot_01..03`) عبر مستودع github.com/Robj1925/free-sfx-library (CC0 1.0). بتتحط فوق طلقة الكود في sfx.js.
 
 - **أصوات Mixkit** (`public/assets/sfx/mixkit/`، 5 ملفات mp3، ~800 ك): Game gun shot (1662)، Shatter shot explosion (1693)، Dramatic metal explosion impact (1687)، Explosion hit (1704)، Low airplane flying over (1579) من mixkit.co، رخصة Mixkit Sound Effects Free License (استخدام مجاني من غير نسب).

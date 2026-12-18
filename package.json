@@ -6,9 +6,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "server": "node server.js",
-    "net-check": "node net-check.mjs",
-    "api-check": "node api-check.mjs",
+    "server": "node server/server.js",
+    "net-check": "node tests/net-check.mjs",
+    "api-check": "node tests/api-check.mjs",
     "gen": "pnpm --filter @sniper/protocol gen",
     "dev:api": "pnpm --filter @sniper/api dev",
     "test:api": "pnpm --filter @sniper/api test",
@@ -16,6 +16,7 @@
     "test:game-server": "cargo test --manifest-path apps/game-server/Cargo.toml"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0",
     "@colyseus/core": "^0.18.30",
     "@colyseus/sdk": "^0.18.10",
     "@colyseus/ws-transport": "^0.18.5",

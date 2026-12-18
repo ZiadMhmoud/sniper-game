@@ -61,8 +61,8 @@ fn handle_move(w: &mut World, room: u64, me: usize, m: &Value) {
     let dt = now.duration_since(p.last_move).as_secs_f64().min(1.0);
     p.last_move = now;
     let crouch = m["crouch"].as_bool().unwrap_or(false);
-    let mut next = [x, y.clamp(-0.5, 3.5), z];
-    let mut corrected = y < -0.5 || y > 3.5;
+    let mut next = [x, y.clamp(-0.5, 4.5), z];
+    let mut corrected = y < -0.5 || y > 4.5;   // 4.5: a jump off the top of the tower
     // speed: horizontal distance this frame must fit the time that passed
     let (dx, dz) = (next[0] - p.pos[0], next[2] - p.pos[2]);
     let dist = dx.hypot(dz), allowed = SPEED * dt + 0.8;
