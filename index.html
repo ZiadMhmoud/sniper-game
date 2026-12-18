@@ -172,7 +172,7 @@ import './register-sw.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { N8AOPass } from 'n8ao';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -266,17 +266,18 @@ const clouds = makeSky(scene);
 scene.fog = new THREE.Fog(0xcfa588, 60, 230);   // matches the sky near the horizon
 const camera = new THREE.PerspectiveCamera(70, 1, .1, 200);
 camera.rotation.order = 'YXZ';
-// desktop only: multisampled HDR target + a soft bloom on fire, sparks and the sun. Phones draw straight (cheaper)
+// desktop only, and not on 'low': multisampled HDR target + a soft bloom on fire, sparks and the sun. Phones and 'low' draw straight (cheaper)
 let composer, grade, shafts;
 const sunDir = new THREE.Vector3(), sunNdc = new THREE.Vector3();
-if (!matchMedia('(pointer: coarse)').matches) {
+if (!matchMedia('(pointer: coarse)').matches && cfg.quality !== 'low') {
   composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
-  composer.addPass(new RenderPass(scene, camera));
-  // ambient occlusion: darkens creases, wall bases and under cars/props so the flat Lambert boxes gain depth
-  const ao = new GTAOPass(scene, camera, innerWidth, innerHeight);
-  ao.output = GTAOPass.OUTPUT.Default;
-  ao.updateGtaoMaterial({ radius: 1.2, distanceExponent: 1.5, thickness: 2, scale: 1.1, samples: 12 });
-  composer.addPass(ao);
+  if (cfg.quality === 'high') {
+    // ambient occlusion (N8AO, replaces the render pass): darkens creases, wall bases and under cars/props so the flat Lambert boxes gain depth
+    const ao = new N8AOPass(scene, camera, innerWidth, innerHeight);
+    ao.configuration.gammaCorrection = false;   // OutputPass below does the tone mapping and sRGB
+    Object.assign(ao.configuration, { aoRadius: 1.5, distanceFalloff: 1, intensity: 2.5 });
+    composer.addPass(ao);
+  } else composer.addPass(new RenderPass(scene, camera));
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(1, 1), .3, .55, .95));
   // sun shafts: bright pixels smeared radially toward the sun's screen position, faded out when the sun is behind the camera
   shafts = new ShaderPass({
