@@ -2,6 +2,7 @@
 import { Server, Room } from '@colyseus/core';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { pathToFileURL } from 'url';
+import { makeApi } from './api.js';
 
 const number = v => Number.isFinite(v) && Math.abs(v) < 500;
 const point = v => Array.isArray(v) && v.length === 3 && v.every(number);
@@ -34,11 +35,13 @@ class Duel extends Room {
 
 export async function start(port) {
   const server = new Server({ transport: new WebSocketTransport(), greet: false });
-  server.define('duel', Duel);
+  server.define('duel', Duel).filterBy(['code']);   // a 4-character code picks the room; no code = open matchmaking
   await server.listen(port);
   return server;
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   await start(Number(process.env.PORT) || 2567);
+  const apiPort = Number(process.env.API_PORT) || 2568;
+  makeApi(process.env.DATA_FILE || 'data.json').listen(apiPort, () => console.log('accounts API on port', apiPort));
   console.log('duel server ready on port', Number(process.env.PORT) || 2567);
 }

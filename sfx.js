@@ -1,13 +1,15 @@
+import { settings } from './settings.js';
 // sound: Kenney Impact Sounds (CC0, public/assets/sfx) for hits and crashes, and a synthesised rifle shot
 // (no licensed gunshot or traffic recording was found on GitHub)
 const KINDS = { stone: 'impactMining_00', plate: 'impactPlate_heavy_00', metal: 'impactMetal_heavy_00', tin: 'impactMetal_light_00', wood: 'impactWood_heavy_00', punch: 'impactPunch_heavy_00', soft: 'impactSoft_heavy_00' };
 const COUNT = { stone: 5 }, buffers = {};
 let ctx, master, reverb;
+export const setVolume = (v) => { if (master) master.gain.value = .9 * v / 80; };   // live, from the pause menu
 
 function start() {
   if (ctx) return ctx;
   ctx = new AudioContext();
-  master = ctx.createGain(); master.gain.value = .9; master.connect(ctx.destination);
+  master = ctx.createGain(); master.gain.value = .9 * settings().volume / 80; master.connect(ctx.destination);   // menu volume 80 = the original level
   // a short noisy tail: the rooftops echo
   const len = ctx.sampleRate * 1.4, ir = ctx.createBuffer(2, len, ctx.sampleRate);
   for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.5; }

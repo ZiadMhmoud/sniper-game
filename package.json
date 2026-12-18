@@ -7,7 +7,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "server": "node server.js",
-    "net-check": "node net-check.mjs"
+    "net-check": "node net-check.mjs",
+    "api-check": "node api-check.mjs",
+    "gen": "pnpm --filter @sniper/protocol gen",
+    "dev:api": "pnpm --filter @sniper/api dev",
+    "test:api": "pnpm --filter @sniper/api test",
+    "typecheck": "pnpm -r typecheck",
+    "test:game-server": "cargo test --manifest-path apps/game-server/Cargo.toml"
   },
   "dependencies": {
     "@colyseus/core": "^0.18.30",
@@ -19,5 +25,6 @@
   },
   "devDependencies": {
     "vite": "^8.4.4"
-  }
+  },
+  "packageManager": "pnpm@9.15.0"
 }

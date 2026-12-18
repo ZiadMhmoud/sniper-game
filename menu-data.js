@@ -14,4 +14,8 @@ export const GUNS = [
   { name: 'بندقية 3 (اسم مؤقت)', price: 400, v: [60, 45, 75] },
 ];
 export const STAT_LABELS = ['المدى', 'سرعة التعبئة', 'ثبات اليد'];
-export const START = { loadout: { char: 0, outfit: 0, weapon: 0 }, owned: { char: [0], outfit: [0, 2], weapon: [0] } };
+export const START = { loadout: { char: 0, outfit: 0, weapon: 0 }, owned: { char: [0], outfit: [0, 2], weapon: [0] }, missions: [0, 0, 0] };
+// Level rewards (placeholders; nothing grants them yet) and daily missions (progress stays 0 until the game reports results).
+export const REWARDS = ['لقب جديد', '50 عملة', 'لبس: زيتي', '100 عملة', 'لقب جديد', 'لبس: شماغ', '150 عملة'];   // levels 2..8
+export const MISSIONS = [{ name: 'فوز بماتش واحد', n: 1, reward: '+30 XP' }, { name: '3 إصابات في الراس', n: 3, reward: '+40 XP' }, { name: 'العب 3 ماتشات', n: 3, reward: '+20 عملة' }];
+export const QUALITY = [['low', 'واطية'], ['mid', 'متوسطة'], ['high', 'عالية']];

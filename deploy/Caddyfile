@@ -1,0 +1,59 @@
+# The single public entrance. Caddy gets the TLS certificate by itself when SITE_ADDRESS is a real domain.
+#   - the game (static files)           /
+#   - the REST API, load balanced        /api/*      -> api1, api2 (least connections, health checked)
+#   - lobby WebSocket (friends, invites) /lobby      -> api1, api2
+#   - match WebSockets, NOT balanced     /game/<n>/ws -> that exact game server
+#     A match lives in one process's memory, so the matchmaker picks the node and puts its number in the player's ticket.
+{$SITE_ADDRESS:localhost} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	handle_path /api/* {
+		reverse_proxy api1:2568 api2:2568 {
+			lb_policy least_conn
+			lb_try_duration 3s
+			health_uri /health
+			health_interval 5s
+			health_timeout 2s
+			fail_duration 20s
+		}
+	}
+
+	handle /lobby {
+		reverse_proxy api1:2568 api2:2568 {
+			lb_policy least_conn
+			health_uri /health
+			health_interval 5s
+		}
+	}
+
+	handle_path /game/1/* {
+		reverse_proxy game1:8080 {
+			health_uri /health
+			health_interval 5s
+		}
+	}
+	handle_path /game/2/* {
+		reverse_proxy game2:8080 {
+			health_uri /health
+			health_interval 5s
+		}
+	}
+
+	# the client: the entry is the menu; the service worker and pages are always revalidated
+	handle {
+		root * /srv/client
+		@entry path /
+		rewrite @entry /menu.html
+		@fresh path /sw.js *.html
+		header @fresh Cache-Control "no-cache"
+		header /assets/* Cache-Control "public, max-age=3600"
+		file_server
+	}
+}

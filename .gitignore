@@ -9,3 +9,9 @@ public/Swat.fbx
 public/anim/
 public/npc/
 Paladin J Nordstrom.fbx
+
+data.json
+apps/game-server/target/
+.env
+.env.*
+!.env.example

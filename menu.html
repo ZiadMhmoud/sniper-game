@@ -44,18 +44,18 @@
 
   <main id="home" class="screen">
     <header class="top">
-      <div class="who">
+      <button class="who" data-go="progress" aria-label="التقدم">
         <div class="hex" aria-hidden="true"><div><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#efe6d4" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/></svg></div></div>
         <div class="who-t">
           <div class="who-n"><b id="name"></b><span id="lvl"></span></div>
           <div class="xp"><div class="xpbar"><i id="xpfill"></i></div><span id="xptext"></span></div>
         </div>
-      </div>
+      </button>
       <div class="right">
         <div class="coins"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#e3b361" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="#e3b361"/></svg><b class="coinval">0</b></div>
         <div class="menuwrap">
           <button id="gear" class="sq" aria-label="القايمة" aria-haspopup="true"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#efe6d4" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
-          <div id="dd" class="dd" hidden><button id="logout" type="button">تسجيل خروج</button></div>
+          <div id="dd" class="dd" hidden><button data-go="settings" type="button">الإعدادات</button><button id="logout" type="button" class="danger">تسجيل خروج</button></div>
         </div>
       </div>
     </header>
@@ -63,13 +63,15 @@
       <nav class="nav" aria-label="القايمة">
         <button class="n" data-go="char">الشخصية</button>
         <button class="n" data-go="weapon">السلاح</button>
-        <button class="n" data-soon>المتجر<small>قريباً</small></button>
+        <button class="n" data-go="shop">المتجر</button>
+        <button class="n" data-go="friends">الأصدقاء<span id="homebadge" class="badge" hidden></span></button>
+        <button class="n" data-go="leader">أفضل 10</button>
       </nav>
       <div class="hero home-img" role="img" aria-label="القنّاص"></div>
       <div class="playcol">
         <p class="rule">اللي يكسب 3 جولات الأول يكسب الماتش</p>
         <a id="play" class="p big" href="./index.html">العب ضد البوت</a>
-        <a id="online" class="s" href="./index.html?online">أونلاين 1 ضد 1<small>محتاج السيرفر شغال</small></a>
+        <button id="online" class="s" data-go="online">أونلاين 1 ضد 1<small>بكود من 4 حروف</small></button>
       </div>
     </div>
   </main>
@@ -101,6 +103,91 @@
         <div id="gstats" class="stats"></div>
         <p class="note">كل الأسلحة متوازنة: اللي بتكسبه في حاجة بتخسره في التانية. الفرق في الإحساس مش في القوة.</p>
         <button id="gact" class="p" style="height:46px"></button>
+      </section>
+    </div>
+  </main>
+
+  <main id="shop" class="screen">
+    <header class="top">
+      <div class="ttl"><button class="sq" data-back aria-label="رجوع"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#efe6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><h1>المتجر</h1></div>
+      <div class="coins"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#e3b361" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="#e3b361"/></svg><b class="coinval">0</b></div>
+    </header>
+    <section class="pane wide" aria-label="المتجر">
+      <div class="tabs"><button class="tab on" data-shop="char" type="button">الشخصيات</button><button class="tab" data-shop="outfit" type="button">اللبس</button><button class="tab" data-shop="weapon" type="button">الأسلحة</button></div>
+      <div id="sgrid" class="grid3 six"></div>
+      <p class="note">الشراء بيضيف العنصر لحسابك. التجهيز من شاشة الشخصية أو السلاح.</p>
+    </section>
+  </main>
+
+  <main id="friends" class="screen">
+    <header class="top"><div class="ttl"><button class="sq" data-back aria-label="رجوع"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#efe6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><h1>الأصدقاء</h1><nav class="stabs" aria-label="الأقسام"></nav></div></header>
+    <div class="two start">
+      <section id="flist" class="rows" aria-label="قايمة الأصدقاء"></section>
+      <section class="room glass add" aria-label="ضيف صديق">
+        <h2>ضيف صديق</h2>
+        <p>اكتب اسم المستخدم بتاعه وابعتله طلب.</p>
+        <label class="fld">اسم المستخدم<input id="fname" maxlength="16" autocomplete="off" placeholder="اسم صاحبك"></label>
+        <button id="fsend" class="p" type="button" style="height:44px">ابعت الطلب</button>
+      </section>
+    </div>
+  </main>
+
+  <main id="requests" class="screen">
+    <header class="top"><div class="ttl"><button class="sq" data-back aria-label="رجوع"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#efe6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><h1>الأصدقاء</h1><nav class="stabs" aria-label="الأقسام"></nav></div></header>
+    <div class="two start">
+      <section class="rows" aria-label="طلبات واردة"><b class="cap">طلبات جاية ليك</b><div id="rin" class="rows"></div></section>
+      <section class="rows side" aria-label="طلبات مبعوتة"><b class="cap">طلبات إنت بعتها</b><div id="rout" class="rows"></div><p class="note">الطلب بيفضل مفتوح لحد ما الطرف التاني يرد أو تلغيه إنت.</p></section>
+    </div>
+  </main>
+
+  <main id="leader" class="screen">
+    <header class="top"><div class="ttl"><button class="sq" data-back aria-label="رجوع"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#efe6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><h1>أفضل 10</h1><nav class="stabs" aria-label="الأقسام"></nav></div></header>
+    <div id="toplist" class="topgrid"></div>
+    <div id="mine" class="trow me" hidden></div>
+  </main>
+
+  <main id="progress" class="screen">
+    <header class="top"><div class="ttl"><button class="sq" data-back aria-label="رجوع"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#efe6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><h1>التقدم</h1></div></header>
+    <div class="lvlrow">
+      <div class="hex big" aria-hidden="true"><div id="plvl"></div></div>
+      <div class="grow"><div class="lvlt"><b id="pt"></b><span id="px"></span></div><div class="bar5"><i id="pbar"></i></div></div>
+    </div>
+    <div id="track" class="track"></div>
+    <div class="miss"><b>مهام النهارده</b><div id="mlist"></div></div>
+  </main>
+
+  <main id="online-screen" class="screen">
+    <header class="top"><div class="ttl"><button class="sq" data-back aria-label="رجوع"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#efe6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><h1>أونلاين 1 ضد 1</h1></div></header>
+    <div class="two">
+      <section class="room glass" aria-label="اعمل أوضة">
+        <h2>اعمل أوضة</h2>
+        <p>ابعت الكود لصاحبك وهو يدخل بيه.</p>
+        <div id="mycode" class="codes" dir="ltr" aria-live="polite"></div>
+        <div class="btns"><button id="copy" class="ghost" type="button">انسخ الكود</button><button id="create" class="p" type="button">اعمل أوضة</button></div>
+      </section>
+      <section class="room glass dim" aria-label="ادخل بكود">
+        <h2>ادخل بكود</h2>
+        <p>اكتب الكود اللي صاحبك بعتهولك.</p>
+        <div id="join" class="codes" dir="ltr"></div>
+        <div class="btns"><button id="enter" class="p" type="button">ادخل الأوضة</button></div>
+      </section>
+    </div>
+  </main>
+
+  <main id="settings" class="screen">
+    <header class="top"><div class="ttl"><button class="sq" data-back aria-label="رجوع"><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#efe6d4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><h1>الإعدادات</h1></div></header>
+    <div class="two">
+      <section class="setp">
+        <b class="cap">الصوت والتحكم</b>
+        <label>الصوت العام<input id="s-volume" type="range" min="0" max="100"></label>
+        <label>حساسية التصويب<input id="s-aim" type="range" min="0" max="100"></label>
+        <label>حساسية السكوب<input id="s-scope" type="range" min="0" max="100"></label>
+        <p class="note">الحساسية للماوس. تحكمات الموبايل لسه مش موجودة.</p>
+      </section>
+      <section class="setp">
+        <b class="cap">الرسم</b>
+        <div class="qrow">جودة الرسم<div id="quality" class="seg2"></div></div>
+        <p class="note">التغيير بيظهر أول ما تدخل اللعبة.</p>
       </section>
     </div>
   </main>

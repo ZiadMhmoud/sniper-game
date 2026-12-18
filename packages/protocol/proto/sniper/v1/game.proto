@@ -1,0 +1,128 @@
+// The match wire format: browser <-> Rust game server, binary over WebSocket.
+// One file is the source for both sides (prost in Rust, protobuf-es in TypeScript).
+// Rules: never reuse or renumber a field; add new ones; bump PROTOCOL_VERSION for breaking changes.
+syntax = "proto3";
+
+package sniper.v1;
+
+message Vec3 {
+  float x = 1;
+  float y = 2;
+  float z = 3;
+}
+
+// ---- client -> server ----
+message ClientMsg {
+  oneof body {
+    Hello hello = 1;       // must be the first message
+    Input input = 2;
+    Fire fire = 3;
+    Reload reload = 4;
+    Taunt taunt = 5;
+  }
+}
+
+message Hello {
+  uint32 protocol_version = 1;
+  string ticket = 2;       // signed join ticket issued by the API after matchmaking
+}
+
+message Input {
+  uint32 seq = 1;          // grows by one per input; the server echoes the last one it applied
+  float move_x = 2;        // -1..1, clamped by the server
+  float move_z = 3;
+  float yaw = 4;
+  float pitch = 5;
+  bool crouch = 6;
+  bool jump = 7;
+  bool scoped = 8;
+}
+
+message Fire {
+  uint32 seq = 1;
+  uint32 client_tick = 2;  // the server tick the shooter was looking at (lag compensation)
+  Vec3 origin = 3;
+  Vec3 direction = 4;
+}
+
+message Reload {}
+
+message Taunt {
+  uint32 index = 1;
+}
+
+// ---- server -> client ----
+message ServerMsg {
+  oneof body {
+    Welcome welcome = 1;
+    Snapshot snapshot = 2;
+    HitEvent hit = 3;
+    ShotEvent shot = 4;
+    RoundEnd round_end = 5;
+    MatchEnd match_end = 6;
+    Reject reject = 7;
+  }
+}
+
+message Welcome {
+  uint32 player_id = 1;
+  uint32 tick_rate = 2;
+  uint32 tick = 3;
+}
+
+message PlayerState {
+  uint32 id = 1;
+  Vec3 position = 2;
+  float yaw = 3;
+  float pitch = 4;
+  bool crouch = 5;
+  uint32 health = 6;
+  uint32 ammo = 7;
+  bool alive = 8;
+}
+
+message Snapshot {
+  uint32 tick = 1;
+  uint32 ack_seq = 2;      // last input of this client the server applied (for reconciliation)
+  repeated PlayerState players = 3;
+}
+
+message ShotEvent {
+  uint32 shooter = 1;
+  Vec3 from = 2;
+  Vec3 to = 3;
+}
+
+enum BodyPart {
+  BODY_PART_UNSPECIFIED = 0;
+  BODY_PART_BODY = 1;
+  BODY_PART_HEAD = 2;
+}
+
+message HitEvent {
+  uint32 shooter = 1;
+  uint32 target = 2;
+  BodyPart part = 3;
+  uint32 damage = 4;
+}
+
+message RoundEnd {
+  uint32 winner = 1;
+  uint32 round = 2;
+}
+
+message MatchEnd {
+  uint32 winner = 1;
+  repeated uint32 scores = 2;
+}
+
+enum RejectReason {
+  REJECT_REASON_UNSPECIFIED = 0;
+  REJECT_REASON_BAD_VERSION = 1;
+  REJECT_REASON_BAD_TICKET = 2;
+  REJECT_REASON_ROOM_FULL = 3;
+}
+
+message Reject {
+  RejectReason reason = 1;
+}

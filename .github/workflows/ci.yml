@@ -1,0 +1,28 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+jobs:
+  web-and-api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - name: generated protocol code is up to date
+        run: pnpm gen && git diff --exit-code packages/protocol/src/gen
+      - run: pnpm typecheck
+      - run: pnpm test:api
+      - run: pnpm build
+
+  game-server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: apps/game-server }
+      - run: cargo test --manifest-path apps/game-server/Cargo.toml
