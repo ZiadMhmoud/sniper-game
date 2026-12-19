@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from '../world/gltf.js';
 
 const mat = c => new THREE.MeshStandardMaterial({ color: c, flatShading: true, roughness: .85 });
 const metal = mat(0x22252a), wood = mat(0xa8481c), leather = mat(0x4a2c1c), steel = mat(0x8c8f8a),
@@ -35,7 +35,7 @@ function flagify(m, flag) {
 export function buildRifle(skin) {
   const g = new THREE.Group();
   const flag = skin === 'flag' ? flagTex().catch(() => null) : Promise.resolve(null);   // a failed skin leaves the plain AWP
-  Promise.all([new GLTFLoader().loadAsync("assets/weapons/awp.glb"), flag]).then(([{ scene }, flag]) => {
+  Promise.all([gltfLoader().loadAsync("assets/weapons/awp.glb"), flag]).then(([{ scene }, flag]) => {
     if (flag) scene.traverse(o => { if (o.isMesh && o.material.name === 'aiStandardSurface5SG') flagify(o.material, flag); });
     scene.rotation.x = Math.PI / 2;   // the file's WeaponGrip node leaves the muzzle on +Y and the scope on -Z: tip it so the muzzle is +Z and up is +Y
     scene.scale.setScalar(SCALE);

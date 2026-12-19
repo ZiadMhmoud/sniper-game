@@ -1,8 +1,8 @@
 // ready-made apartment blocks (Mint, CC0), shared by the near neighbours and the far city. Front of a model is +Z
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.js';
 
-const loader = new GLTFLoader(), cache = {};
+const loader = gltfLoader(), cache = {};
 function load(name) {
   cache[name] ??= loader.loadAsync('assets/city/' + name + '.glb').then(({ scene }) => {
     scene.traverse(o => {

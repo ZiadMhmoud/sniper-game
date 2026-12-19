@@ -1,11 +1,11 @@
 // شكل الحارة المصرية: كله مرسوم بالكود، منظر بس. التصادم والرصاص من صناديق map.js
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader, ktx2 } from './gltf.js';
 import { bake } from './bake.js';
 import { skyline } from './skyline.js';
 import { dish, laundry, shutterWindow } from './details.js';
 import { block } from './blocks.js';
-import { PERCH } from './map.js';
+import { PERCH, ANNEX } from './map.js';
 import { meadow } from './grass.js';
 
 const cache = new Map();
@@ -52,8 +52,18 @@ function brickBox(parent, x, y, z, w, h, d) {
   return m;
 }
 
-// red brick on a concrete frame, shuttered windows, a few balconies
-function building(parent, x, base, z, w, h, d, plaster) {
+// shops on the ground floor of the side that faces the street (street: +1 is +z): rolled shutters, a door, striped awnings
+function shops(parent, x, base, z, w, d, street) {
+  const bays = Math.floor(w / 2.8), bay = w / bays;
+  for (let i = 0; i < bays; i++) {
+    const cx = x - w / 2 + (i + .5) * bay, face = z + street * d / 2;
+    box(parent, cx, base, face, bay - .7, 2.35, .08, [0x4f6b78, 0x6d4a30, 0x55704a][i % 3]);
+    for (let y = .5; y < 2.3; y += .3) if (i % 3 !== 1) box(parent, cx, base + y, face + street * .05, bay - .8, .03, .02, 0x2b2622);
+    for (let k = 0; k < 8; k++) box(parent, cx - (bay - .4) / 2 + (k + .5) * (bay - .4) / 8, base + 2.45, face + street * .45, (bay - .4) / 8, .07, .9, k % 2 ? 0xf2ead8 : [0xb2332b, 0x2f6e5a, 0x2f5fa8][i % 3]);
+  }
+}
+// red brick on a concrete frame, shuttered windows, a few balconies, shops below
+function building(parent, x, base, z, w, h, d, street, plaster) {
   if (plaster) box(parent, x, base, z, w, h, d, plaster); else brickBox(parent, x, base, z, w, h, d);
   for (let y = base + 3; y <= base + h + .1; y += 3) box(parent, x, y - .25, z, w + .12, .22, d + .12, 0xb8ab97);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(parent, x + sx * w / 2, base, z + sz * d / 2, .35, h, .35, 0xb8ab97);
@@ -63,7 +73,7 @@ function building(parent, x, base, z, w, h, d, plaster) {
       for (let u = -len / 2 + 1.8; u <= len / 2 - 1.7; u += 3, n++) {
         // the players only ever stand on the two roofs: skip walls facing away from both
         const inFront = axis === 'x' ? side * (x + side * w / 2) < 7.2 : side > 0 ? z + d / 2 < 40.2 : z - d / 2 > -6.2;
-        if (!inFront) continue;
+        if (!inFront || (y === base + 1 && axis === 'z' && side === street)) continue;   // the shops are there
         const face = axis === 'x' ? new THREE.Vector3(x + side * w / 2, y, z + u) : new THREE.Vector3(x + u, y, z + side * d / 2);
         const win = new THREE.Group();
         win.position.copy(face);
@@ -71,6 +81,7 @@ function building(parent, x, base, z, w, h, d, plaster) {
         parent.add(win);
         shutterWindow(win, n);
       }
+  shops(parent, x, base, z, w, d, street);
 }
 
 function column(parent, x, y, z) {                    // the floor that is "coming next year"
@@ -198,7 +209,7 @@ function minaret(parent, x, y, z, h) {
   }
 }
 // "Domed Stone Mosque" from mint.gg (CC0), one download cloned for both places
-const mosqueModel = new GLTFLoader().loadAsync('assets/city/mosque.glb');
+const mosqueModel = gltfLoader().loadAsync('assets/city/mosque.glb');
 function mosque(parent, x, y, z, scale) {
   mosqueModel.then(({ scene }) => {
     const m = scene.clone();
@@ -228,7 +239,13 @@ export function egypt(world, { ROOF, ROOF_GAP, STREET_Y }) {
   const scene = new THREE.Group();   // everything still here is static, merged at the end
   const floors = -STREET_Y - .04;
   for (const [z, back] of [[0, -1], [ROOF_GAP, 1]]) {
-    building(scene, 0, STREET_Y, z, ROOF.x * 2, floors, ROOF.z * 2);
+    building(scene, 0, STREET_Y, z, ROOF.x * 2, floors, ROOF.z * 2, -back);
+    // the building on the right of each roof, across the footbridge: its roof is played on
+    const flip = -back, wx = flip * (ANNEX.x0 + ANNEX.x1) / 2, wz = z + flip * (ANNEX.z0 + ANNEX.z1) / 2, ww = ANNEX.x1 - ANNEX.x0, wd = ANNEX.z1 - ANNEX.z0;
+    building(scene, wx, STREET_Y, wz, ww, floors, wd, -back);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) column(scene, wx + sx * (ww / 2 + .05), 0, wz + sz * (wd / 2 + .05));
+    dish(scene, wx + flip * (ww / 2 - .7), .9, wz + back * (wd / 2 - .1), back > 0 ? 3.6 : -.5);
+    laundry(world, wx, 0, wz + back * (wd / 2 + .45), 4);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) column(scene, sx * (ROOF.x + .05), 0, z + sz * (ROOF.z + .05));
     dish(scene, -ROOF.x + .6, .9, z + back * (ROOF.z - .1), back > 0 ? 2.6 : .5);
     dish(scene, ROOF.x - .7, .9, z + back * (ROOF.z - .1), back > 0 ? 3.6 : -.5);
@@ -236,9 +253,9 @@ export function egypt(world, { ROOF, ROOF_GAP, STREET_Y }) {
   }
 
   // street between the two buildings
-  // ground: grasslight-big.jpg from three.js examples (CC-BY 3.0, see CREDITS.md). One tile = 12 m
+  // ground: grasslight-big.ktx2 from three.js examples (CC-BY 3.0, see CREDITS.md). One tile = 12 m
   const ground = surface(world, sand, 0, STREET_Y, ROOF_GAP / 2, 460, 460, 9, 9);
-  new THREE.TextureLoader().load('assets/ground/grasslight-big.jpg', t => {
+  ktx2.load('assets/ground/grasslight-big.ktx2', t => {
     t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(460 / 12, 460 / 12); t.anisotropy = 8;
     ground.material.map = t; ground.material.needsUpdate = true;
   });
@@ -249,14 +266,14 @@ export function egypt(world, { ROOF, ROOF_GAP, STREET_Y }) {
 
   // neighbours
   const plaster = [null, 0xd9b98c, null, 0xc99a7a, null, 0xbfae92];
-  const near = [[-19, 1, 9, 10 + PERCH.y], [19, -2, 10, 14], [-20, 35, 10, 13], [19, 33, 9, 10 + PERCH.y], [-32, -6, 9, 16], [32, -6, 10, 12],
+  const near = [[-19, 1, 9, 10 + PERCH.y], [19, 33, 9, 10 + PERCH.y], [-32, -6, 9, 16], [32, -6, 10, 12],
    [-13, 55, 12, 8], [3, 57, 14, 11], [20, 55, 11, 7], [-5, -24, 14, 9], [14, -23, 11, 13], [-34, 50, 12, 18]];
-  // the ones that can fall down: the first four hold the bridge perches and stay
+  // the ones that can fall down: the first two hold the rope bridge perches and stay
   const neighbours = [];
   near
     .forEach(([x, z, w, h], i) => {
-      block(world, i % 3 ? 'egyptian-apartment-building' : 'brick-apartment-building', x, STREET_Y, z, w, h, ROOF_GAP / 2, i < 4)
-        .then(mesh => { if (i >= 4) neighbours.push({ mesh, box: new THREE.Box3().setFromObject(mesh), fallen: false }); });
+      block(world, i < 2 || (i + 2) % 3 === 0 ? 'brick-apartment-building' : 'egyptian-apartment-building', x, STREET_Y, z, w, h, ROOF_GAP / 2, i < 2)
+        .then(mesh => { if (i >= 2) neighbours.push({ mesh, box: new THREE.Box3().setFromObject(mesh), fallen: false }); });
     });
 
   // skyline: two mosques, a few lone minarets and the pyramids
@@ -275,7 +292,7 @@ export function egypt(world, { ROOF, ROOF_GAP, STREET_Y }) {
   const mid = ROOF_GAP / 2;
   meadow(world, STREET_Y + .02, (x, z) => Math.abs(z - mid) < 11 || (Math.abs(Math.abs(x) - 100) < 5.5 && Math.abs(z - mid) < 47)
     || (Math.abs(x) < 9 && (Math.abs(z) < 8 || Math.abs(z - ROOF_GAP) < 8))
-    || near.some(([a, b, w]) => Math.abs(x - a) < w / 2 + 3 && Math.abs(z - b) < w / 2 + 3)
+    || [...near, [17.5, 2, 8], [-17.5, ROOF_GAP - 2, 8]].some(([a, b, w]) => Math.abs(x - a) < w / 2 + 3 && Math.abs(z - b) < w / 2 + 3)
     || city.some(([a, b, w, d]) => Math.abs(x - a) < w / 2 + .5 && Math.abs(z - b) < d / 2 + .5));
   return { neighbours };
 }

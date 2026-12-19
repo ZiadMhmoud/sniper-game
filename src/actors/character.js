@@ -5,9 +5,24 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const HEIGHT = 1.72;
+const CLIP_HIPS = 96.37;   // hips height of the rig the clips move (Swat); other rigs are resized to it
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const world = o => o.getWorldPosition(V());
-let source, clips;
+const sources = new Map();
+let clips;
+
+// تحميل مجسم شخصية حسب الامتداد (.glb/.gltf أو .fbx) مع كاش لكل مسار مستقل
+function loadModel(url) {
+  let cached = sources.get(url);
+  if (!cached) {
+    cached = /\.gl(?:b|tf)(?:$|\?)/i.test(url)
+      ? new GLTFLoader().loadAsync(url).then(g => g.scene)
+      : new FBXLoader().loadAsync(url);
+    cached.catch(() => sources.delete(url));     // لا تحفظ فشل التحميل في الكاش
+    sources.set(url, cached);
+  }
+  return cached;
+}
 
 // Mixamo animation files: keep the longest clip of each
 const CLIPS = {
@@ -27,7 +42,7 @@ async function loadClips() {
   return Object.fromEntries([...main, ...taunts]);
 }
 // read a clip at a given time straight into bones (no mixer: the pose is rebuilt every frame)
-function player(clip, bones, only) {
+function player(clip, bones, only, size) {
   const tracks = clip.tracks.map(track => {
     const [node, property] = track.name.split('.');
     const bone = bones[node.replace(/^mixamorig\d*:?/, '')];
@@ -36,7 +51,7 @@ function player(clip, bones, only) {
   const hips = clip.tracks.find(t => /Hips\.position$/.test(t.name)).createInterpolant();
   return {
     duration: clip.duration,
-    hips: t => new THREE.Vector3().fromArray(hips.evaluate(t)),
+    hips: t => new THREE.Vector3().fromArray(hips.evaluate(t)).multiplyScalar(size),
     // hips position is left to the caller, which decides how much the clip may travel
     apply(t, weight) {
       for (const { bone, property, at } of tracks)
@@ -66,10 +81,17 @@ function reach(upper, middle, end, target, pole) {
   aim(middle, end, start.clone().addScaledVector(dir, d).sub(joint));
 }
 
-export async function loadCharacter(url, rifle, tint) {
-  source ??= new FBXLoader().loadAsync(url);
+export async function loadCharacter(url, rifle, tint, { height = HEIGHT, fallbackUrl = 'Swat.fbx' } = {}) {
   clips ??= loadClips();
-  const [original, animations] = await Promise.all([source, clips]);
+  let original;
+  try {
+    original = await loadModel(url);
+  } catch (err) {
+    if (!fallbackUrl || url === fallbackUrl) throw err;
+    console.warn(`character model "${url}" failed, falling back to "${fallbackUrl}"`, err);
+    original = await loadModel(fallbackUrl);
+  }
+  const animations = await clips;
   const model = SkeletonUtils.clone(original);
   const bones = {};
   model.traverse(o => {
@@ -87,7 +109,7 @@ export async function loadCharacter(url, rifle, tint) {
   if (missing.length) throw new Error('bones missing: ' + missing);
 
   const box = new THREE.Box3().setFromObject(model);
-  model.scale.multiplyScalar(HEIGHT / (box.max.y - box.min.y));
+  model.scale.multiplyScalar(height / (box.max.y - box.min.y));
   const root = new THREE.Group();
   root.add(model);
   root.updateMatrixWorld(true);
@@ -101,8 +123,9 @@ export async function loadCharacter(url, rifle, tint) {
   root.userData.rifle = rifle;
 
   const UPPER = /Spine|Neck|Head|Shoulder|Arm|Hand/;
+  const size = bones.Hips.position.y / CLIP_HIPS;
   const clip = Object.fromEntries(Object.entries(animations).map(([k, v]) =>
-    [k, player(v, bones, k === 'fire' || k === 'reload' ? UPPER : null)]));
+    [k, player(v, bones, k === 'fire' || k === 'reload' ? UPPER : null, size)]));
   // metres covered by one loop of each step clip
   const stride = Object.fromEntries(['walk', 'run', 'right', 'left'].map(k =>
     [k, clip[k].hips(clip[k].duration).distanceTo(clip[k].hips(0)) * model.scale.y]));
@@ -128,7 +151,8 @@ export async function loadCharacter(url, rifle, tint) {
 
   // moving: null or walk direction {x, z} in the character's space; drop: crouch depth in metres
   // vy: vertical speed while in the air, else null; relaxed: rifle held low
-  root.userData.pose = (dt, { moving = null, drop = 0, vy = null, relaxed = false } = {}) => {
+  // vault: 0..1 on the way over cover, else null
+  root.userData.pose = (dt, { moving = null, drop = 0, vy = null, relaxed = false, vault = null } = {}) => {
     for (const [b, q, p] of rest) { b.quaternion.copy(q); b.position.copy(p); }
     const here = world(root), moved = last ? Math.min(here.distanceTo(last), .3) : 0;
     last = here;
@@ -167,10 +191,10 @@ export async function loadCharacter(url, rifle, tint) {
       lay(tauntName, tauntTime, Math.min(1, tauntTime * 5, (d - tauntTime) * 5));
       rifle.visible = tauntTime < .2 || tauntTime > d - .2;      // the rifle goes on his back for the taunt
       if ((tauntTime += dt) > d) tauntTime = -1;
-    } else rifle.visible = true;
+    } else rifle.visible = !root.userData.unarmed;                // hands full of something to throw
     const dying = deadTime >= 0 ? Math.min(1, deadTime * 5) : 0;
     lay('death', Math.min(clip.death.duration - .02, standing + Math.max(0, deadTime)), dying);
-    model.position.z = -.25 * Math.min(1, low / .72);   // the back leans forward: keep the head out of walls
+    model.position.z = -.12 * Math.min(1, low / .72);   // lean forward lightly while crouching
     root.updateMatrixWorld(true);
 
     // crouch = kneel on the right knee and bend over; jump and landing tuck the legs (IK)
@@ -182,7 +206,7 @@ export async function loadCharacter(url, rifle, tint) {
       bone.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
       bone.updateMatrixWorld(true);
     };
-    const sink = low * .8 * (1 - air) + land * .16, tuck = air * (1 - dying);
+    const sink = low * .66 * (1 - air) + land * .16, tuck = air * (1 - dying);
     if (sink > .01 || tuck > .01) {
       const feet = ['Right', 'Left'].map(n => root.worldToLocal(world(bones[n + 'Foot'])));
       const hips = world(bones.Hips); hips.y -= sink;
@@ -195,18 +219,36 @@ export async function loadCharacter(url, rifle, tint) {
       const still = bend * (1 - gait);
       ['Right', 'Left'].forEach((n, i) => {
         const foot = feet[i];
-        // standing still: right knee on the ground with its foot behind, left foot planted in front
-        foot.lerp(i ? V(.17, .1, .3) : V(-.15, .17, -.3), still);
+        // Crouch: the right foot stays back with the knee down, the left leg plants forward.
+        // This is an IK target rather than a fake whole-body offset, so walking and crouching blend cleanly.
+        foot.lerp(i ? V(.24, .08, .58) : V(-.22, .12, -.42), still);
         foot.z += tuck * (i ? .18 : -.16);
         foot.y += tuck * (.22 + Math.max(0, rising) * (i ? .28 : .05));
-        const knee = i ? V(.25, 0, 1) : V(-.1, -.4 * still, 1);
+        const knee = i ? V(.28, -.05, .35) : V(-.18, -.34, -.18);
         reach(bones[n + 'UpLeg'], bones[n + 'Leg'], bones[n + 'Foot'], root.localToWorld(foot), knee.applyQuaternion(space));
       });
     }
 
+    // over cover: lean in, the left hand down on it, both legs swung across to the right
+    const over = vault === null ? 0 : Math.sin(Math.PI * vault) * (1 - dying);
+    if (over > .01) {
+      const at = n => root.worldToLocal(world(bones[n]));
+      const feet = [at('RightFoot'), at('LeftFoot')], hand = at('LeftHand');
+      const hips = world(bones.Hips); hips.y -= .4 * over;
+      bones.Hips.position.copy(bones.Hips.parent.worldToLocal(hips));
+      bones.Hips.updateMatrixWorld(true);
+      for (const n of ['Spine', 'Spine1', 'Spine2']) if (bones[n]) tilt(bones[n], over * .28);
+      if (bones.Neck) tilt(bones.Neck, -over * .4);
+      ['Right', 'Left'].forEach((n, i) => {
+        const foot = feet[i].lerp(i ? V(-.4, .62, .4) : V(-.72, .55, -.05), over);
+        reach(bones[n + 'UpLeg'], bones[n + 'Leg'], bones[n + 'Foot'], root.localToWorld(foot), V(-.2, .3, 1).applyQuaternion(space));
+      });
+      reach(bones.LeftArm, bones.LeftForeArm, bones.LeftHand, root.localToWorld(hand.lerp(V(.45, .35, .15), over)), V(1, 0, -.5).applyQuaternion(space));
+    }
+
     // the rifle goes where the hands are: grip in the right, barrel toward the left
     const right = root.worldToLocal(world(bones.RightHand)), left = root.worldToLocal(world(bones.LeftHand));
-    const dir = left.sub(right).normalize().lerp(V(0, -.1, 1), Math.max(reloading, dying)).normalize();
+    const dir = left.sub(right).normalize().lerp(V(0, -.1, 1), Math.max(reloading, dying, over)).normalize();
     dir.lerp(V(1, .1, .1), .85 * bend).normalize();      // crouched: barrel along the wall, not through it
     rifle.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(dir, V(), V(0, 1, 0)));
     rifle.position.copy(right).addScaledVector(dir, .06).sub(GRIP.clone().applyQuaternion(rifle.quaternion));

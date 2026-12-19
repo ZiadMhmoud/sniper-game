@@ -19,6 +19,10 @@ material.onBeforeCompile = shader => {
 };
 material.customProgramCacheKey = () => 'meadow';
 
+const patches = [];                     // [mesh, full count]
+// instances were scattered at random, so drawing only the first part thins the grass evenly
+export const thinGrass = part => patches.forEach(([mesh, full]) => mesh.count = Math.ceil(full * part));
+
 const plant = (species, lod, variant) => createPlantGeometry(species, { lod, variant });
 const tint = (mesh, i, c, lo, hi) => mesh.setColorAt(i, c.setScalar(lo + random() * (hi - lo)));
 
@@ -48,7 +52,7 @@ export function meadow(scene, y, blocked, count = 14000) {
     const mesh = new THREE.InstancedMesh(geometry, material, list.length);
     place(mesh, geometry, list, sx, sy);
     mesh.computeBoundingSphere(); mesh.onBeforeRender = () => time.value = performance.now() / 1000;
-    scene.add(mesh);
+    scene.add(mesh); patches.push([mesh, list.length]);
   };
 
   for (const [key, list] of cells) {

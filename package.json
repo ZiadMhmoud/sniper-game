@@ -8,6 +8,8 @@
     "preview": "vite preview",
     "server": "node server/server.js",
     "net-check": "node tests/net-check.mjs",
+    "match": "cargo run --release --manifest-path apps/game-server/Cargo.toml",
+    "rust-check": "cargo build --manifest-path apps/game-server/Cargo.toml && node tests/rust-check.mjs",
     "api-check": "node tests/api-check.mjs",
     "gen": "pnpm --filter @sniper/protocol gen",
     "dev:api": "pnpm --filter @sniper/api dev",
@@ -17,13 +19,18 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0",
+    "@colyseus/auth": "0.18.6",
     "@colyseus/core": "^0.18.30",
     "@colyseus/sdk": "^0.18.10",
     "@colyseus/ws-transport": "^0.18.5",
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
     "@fontsource/noto-kufi-arabic": "^5.3.1",
+    "express": "^5.3.0",
     "n8ao": "^2.1.2",
-    "three": "^0.170.0"
+    "pg": "^8.23.1",
+    "three": "^0.170.0",
+    "zod": "^4"
   },
   "devDependencies": {
     "vite": "^8.4.4"

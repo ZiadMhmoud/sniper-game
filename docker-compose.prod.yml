@@ -17,6 +17,7 @@ x-game: &game
   restart: unless-stopped
   environment:
     PORT: "8080"
+    JWT_SECRET: ${JWT_SECRET}
 
 services:
   caddy:

@@ -1,168 +1,203 @@
+mod lobby;
 mod proto;
 
 use axum::{
     extract::{
-        ws::{Message, WebSocket, WebSocketUpgrade},
+        ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade},
         State,
     },
     response::Response,
     routing::get,
     Router,
 };
-use serde::{Deserialize, Serialize};
+use jsonwebtoken::{decode, Algorithm, DecodingKey, Validation};
+use lobby::{Lobby, Out};
+use serde::Deserialize;
+use serde_json::Value;
 use std::{
-    collections::HashMap,
-    sync::atomic::{AtomicU32, Ordering},
-    time::Duration,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
+    time::{Duration, Instant},
 };
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{mpsc, oneshot};
 
-const TICK: Duration = Duration::from_millis(50); // 20 Hz
-const SPEED: f32 = 5.0; // units per second, decided by the server only
-const BOUND: f32 = 100.0;
+/// Close codes the client (src/shared/net.js) acts on.
+const AUTH_FAILED: u16 = 4001;
+const SEAT_GONE: u16 = 4002;
 
-/// What the client may say: an intent, never a position.
-#[derive(Deserialize, Clone, Copy, Default)]
-struct Input {
-    dx: f32,
-    dy: f32,
+const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
+const PING: Duration = Duration::from_secs(3);
+const SILENT: Duration = Duration::from_secs(9); // no message and no pong for this long = dead
+const SEND_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// The first message on a socket.
+#[derive(Deserialize)]
+struct Hello {
+    token: String,
+    #[serde(default)]
+    code: String,
+    #[serde(default)]
+    resume: bool,
 }
 
-#[derive(Serialize, Clone, Copy, Default, Debug, PartialEq)]
-struct Pos {
-    x: f32,
-    y: f32,
+#[derive(Deserialize)]
+struct Claims {
+    name: String,
+    #[serde(default)]
+    jti: String,
 }
 
-#[derive(Serialize)]
-struct Player {
-    id: u32,
-    #[serde(flatten)]
-    pos: Pos,
+/// Checks the sessions the Node API signs (server/accounts.js).
+struct Auth {
+    key: DecodingKey,
+    /// the Node API's data file: logged-out sessions and what each player owns
+    data_file: String,
 }
 
-enum Cmd {
-    Join(u32),
-    Input(u32, Input),
-    Leave(u32),
-}
-
-/// Trust boundary: drop NaN/inf, cap direction length to 1.
-fn sanitize(i: Input) -> Input {
-    if !i.dx.is_finite() || !i.dy.is_finite() {
-        return Input::default();
+impl Auth {
+    /// Characters bought through the API (POST /char). Anything unreadable means only the free one.
+    fn chars(&self, name: &str) -> Vec<u64> {
+        let data: Value = std::fs::read(&self.data_file).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let owned = data["users"][name.to_lowercase()]["progress"]["owned"]["char"].as_array();
+        owned.into_iter().flatten().filter_map(Value::as_u64).collect()
     }
-    let len = (i.dx * i.dx + i.dy * i.dy).sqrt();
-    if len > 1.0 {
-        Input { dx: i.dx / len, dy: i.dy / len }
-    } else {
-        i
-    }
-}
 
-fn step(p: Pos, i: Input, dt: f32) -> Pos {
-    Pos {
-        x: (p.x + i.dx * SPEED * dt).clamp(-BOUND, BOUND),
-        y: (p.y + i.dy * SPEED * dt).clamp(-BOUND, BOUND),
-    }
-}
-
-async fn game_loop(mut rx: mpsc::Receiver<Cmd>, snaps: broadcast::Sender<String>) {
-    let mut world: HashMap<u32, (Pos, Input)> = HashMap::new();
-    let mut tick = tokio::time::interval(TICK);
-    loop {
-        tick.tick().await;
-        while let Ok(cmd) = rx.try_recv() {
-            match cmd {
-                Cmd::Join(id) => {
-                    world.insert(id, (Pos::default(), Input::default()));
-                }
-                Cmd::Input(id, i) => {
-                    if let Some(e) = world.get_mut(&id) {
-                        e.1 = sanitize(i); // last input per tick wins = built-in rate limit
-                    }
-                }
-                Cmd::Leave(id) => {
-                    world.remove(&id);
+    fn name(&self, token: &str) -> Option<String> {
+        let claims = decode::<Claims>(token, &self.key, &Validation::new(Algorithm::HS256)).ok()?.claims;
+        match std::fs::read(&self.data_file) {
+            Ok(bytes) => {
+                let data: Value = serde_json::from_slice(&bytes).ok()?; // unreadable: refuse rather than guess
+                if data["revoked"].get(&claims.jti).is_some() {
+                    return None;
                 }
             }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {} // nobody has logged out yet
+            Err(_) => return None,
         }
-        let dt = TICK.as_secs_f32();
-        for (pos, input) in world.values_mut() {
-            *pos = step(*pos, *input, dt);
+        Some(claims.name).filter(|n| !n.is_empty())
+    }
+}
+
+/// What a connection tells the task that owns the rooms. Every value is moved across, nothing is shared.
+enum Cmd {
+    Join { conn: u64, name: String, code: String, resume: bool, out: Out, seated: oneshot::Sender<bool> },
+    Msg(u64, Value),
+    Gone(u64, bool),
+}
+
+async fn hub(mut rx: mpsc::Receiver<Cmd>) {
+    let mut lobby = Lobby::default();
+    let mut sweep = tokio::time::interval(Duration::from_millis(500));
+    loop {
+        tokio::select! {
+            cmd = rx.recv() => match cmd {
+                Some(Cmd::Join { conn, name, code, resume, out, seated }) => {
+                    let _ = seated.send(lobby.join(conn, name, code, resume, out, Instant::now()));
+                }
+                Some(Cmd::Msg(conn, msg)) => lobby.message(conn, &msg, Instant::now()),
+                Some(Cmd::Gone(conn, clean)) => lobby.gone(conn, clean, Instant::now()),
+                None => break,
+            },
+            _ = sweep.tick() => lobby.expire(Instant::now()),
         }
-        let players: Vec<Player> = world.iter().map(|(&id, &(pos, _))| Player { id, pos }).collect();
-        let _ = snaps.send(serde_json::to_string(&players).unwrap()); // Err = nobody listening
     }
 }
 
 #[derive(Clone)]
 struct App {
     cmds: mpsc::Sender<Cmd>,
-    snaps: broadcast::Sender<String>,
+    auth: Arc<Auth>, // read only
 }
 
-static NEXT_ID: AtomicU32 = AtomicU32::new(1);
+static NEXT_CONN: AtomicU64 = AtomicU64::new(1);
 
 async fn ws_handler(ws: WebSocketUpgrade, State(app): State<App>) -> Response {
-    ws.max_message_size(256).on_upgrade(move |s| client(s, app))
+    ws.max_message_size(4096).on_upgrade(move |s| client(s, app))
+}
+
+async fn close(mut socket: WebSocket, code: u16) {
+    let _ = socket.send(Message::Close(Some(CloseFrame { code, reason: "".into() }))).await;
+    // wait for the client's reply: hanging up first shows it a plain network error (1006), not the code
+    let _ = tokio::time::timeout(SEND_TIMEOUT, async { while let Some(Ok(_)) = socket.recv().await {} }).await;
+}
+
+/// `false` once the socket cannot take any more: broken, or stuck for too long.
+async fn send(socket: &mut WebSocket, msg: Message) -> bool {
+    matches!(tokio::time::timeout(SEND_TIMEOUT, socket.send(msg)).await, Ok(Ok(())))
 }
 
 async fn client(mut socket: WebSocket, app: App) {
-    let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-    let mut snaps = app.snaps.subscribe();
-    let _ = app.cmds.send(Cmd::Join(id)).await;
+    let Ok(Some(Ok(Message::Text(first)))) = tokio::time::timeout(HELLO_TIMEOUT, socket.recv()).await else { return };
+    let Ok(hello) = serde_json::from_str::<Hello>(&first) else { return };
+    let Some(name) = app.auth.name(&hello.token) else { return close(socket, AUTH_FAILED).await };
+
+    let chars = app.auth.chars(&name); // bought in the menu, before the match page opened
+    let conn = NEXT_CONN.fetch_add(1, Ordering::Relaxed);
+    let (out, mut inbox) = mpsc::channel(256);
+    let (seated, answer) = oneshot::channel();
+    let join = Cmd::Join { conn, name, code: hello.code, resume: hello.resume, out, seated };
+    if app.cmds.send(join).await.is_err() {
+        return;
+    }
+    if !answer.await.unwrap_or(false) {
+        return close(socket, SEAT_GONE).await;
+    }
+
+    let mut ping = tokio::time::interval(PING);
+    let mut heard = Instant::now();
+    let mut clean = false;
     loop {
         tokio::select! {
-            msg = socket.recv() => match msg {
-                Some(Ok(Message::Text(t))) => {
-                    if let Ok(i) = serde_json::from_str::<Input>(&t) {
-                        let _ = app.cmds.send(Cmd::Input(id, i)).await;
-                    } // malformed input is ignored
+            msg = socket.recv() => {
+                let Some(Ok(msg)) = msg else { break };
+                heard = Instant::now();
+                match msg {
+                    Message::Text(text) => {
+                        if let Ok(mut m) = serde_json::from_str::<Value>(&text) {
+                            // nobody is shown wearing a character they have not bought
+                            if m["t"] == "look" && !m["char"].as_u64().is_some_and(|c| chars.contains(&c)) {
+                                m["char"] = 0.into();
+                            }
+                            if app.cmds.send(Cmd::Msg(conn, m)).await.is_err() { break }
+                        }
+                    }
+                    Message::Close(frame) => {
+                        // 1000 = closed by the game, 1001 = the browser left the page
+                        clean = matches!(frame.map(|f| f.code), Some(1000 | 1001));
+                        break;
+                    }
+                    _ => {}
                 }
-                Some(Ok(_)) => {}
-                _ => break,
             },
-            snap = snaps.recv() => match snap {
-                Ok(s) => if socket.send(Message::Text(s.into())).await.is_err() { break },
-                Err(broadcast::error::RecvError::Lagged(_)) => {} // slow client skips old snapshots
-                Err(_) => break,
+            // None: a reconnect took this seat over
+            out = inbox.recv() => match out {
+                Some(text) => if !send(&mut socket, Message::Text(text.into())).await { break },
+                None => break,
             },
+            _ = ping.tick() => {
+                if heard.elapsed() > SILENT || !send(&mut socket, Message::Ping(Default::default())).await { break }
+            }
         }
     }
-    let _ = app.cmds.send(Cmd::Leave(id)).await;
+    let _ = app.cmds.send(Cmd::Gone(conn, clean)).await;
 }
 
 #[tokio::main]
 async fn main() {
-    let (cmds, rx) = mpsc::channel(1024);
-    let (snaps, _) = broadcast::channel(16);
-    tokio::spawn(game_loop(rx, snaps.clone()));
-    // /health is for the load balancer; the port comes from the environment so several nodes can run side by side
-    let app = Router::new().route("/ws", get(ws_handler)).route("/health", get(|| async { "ok" })).with_state(App { cmds, snaps });
+    // read before .env: its PORT belongs to apps/api
     let port = std::env::var("PORT").unwrap_or_else(|_| "8080".into());
-    let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}")).await.unwrap();
-    println!("listening on ws://localhost:{port}/ws");
-    axum::serve(listener, app).await.unwrap();
-}
+    let _ = dotenvy::dotenv(); // the variables may be set already
+    let secret = std::env::var("JWT_SECRET").ok().filter(|s| !s.is_empty()).expect("set JWT_SECRET in .env (see .env.example)");
+    let data_file = std::env::var("DATA_FILE").unwrap_or_else(|_| "data.json".into());
+    let auth = Arc::new(Auth { key: DecodingKey::from_secret(secret.as_bytes()), data_file });
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cheating_input_is_neutralised() {
-        let fast = sanitize(Input { dx: 1000.0, dy: 0.0 });
-        assert_eq!(fast.dx, 1.0);
-        assert_eq!(sanitize(Input { dx: f32::NAN, dy: 1.0 }).dy, 0.0);
-        // one tick can never move farther than SPEED * dt
-        let p = step(Pos::default(), fast, 0.05);
-        assert!((p.x - 0.25).abs() < 1e-6);
-    }
-
-    #[test]
-    fn stays_inside_bounds() {
-        let p = step(Pos { x: BOUND, y: 0.0 }, Input { dx: 1.0, dy: 0.0 }, 1.0);
-        assert_eq!(p.x, BOUND);
-    }
+    let (cmds, rx) = mpsc::channel(1024);
+    tokio::spawn(hub(rx));
+    // /health is for the load balancer
+    let app = Router::new().route("/ws", get(ws_handler)).route("/health", get(|| async { "ok" })).with_state(App { cmds, auth });
+    let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{port}")).await.expect("port is taken");
+    println!("match server ready on ws://localhost:{port}/ws");
+    axum::serve(listener, app).await.expect("serve");
 }

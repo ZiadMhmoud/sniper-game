@@ -1,6 +1,6 @@
 # Rooftop sniper duel
 
-Three.js game (Vite). `npm install && npm run dev`. Optional 1v1 server: `npm run server` (Node) or `server-rs/` (Rust, work in progress).
+Three.js game (Vite). `npm install && npm run dev`. Online 1v1: `pnpm server` (accounts, Node) and `pnpm match` (match server, Rust).
 
 ## Files not in this repo
 The character and animation files come from [Mixamo](https://www.mixamo.com), whose terms forbid redistributing them, so they are left out: `public/Swat.fbx`, `public/anim/**` and `public/npc/*.fbx`. Download your own from Mixamo into those paths (names are listed in `src/actors/character.js` and `src/actors/people.js`) or the characters will not load.
@@ -15,7 +15,7 @@ Other assets and their licences: see `CREDITS.md`.
 | [`src/`](src/README.md) | the client's code: match, world, actors, effects, menu (start here) |
 | `public/` | models, sounds and textures, served as they are |
 | `assets/`, `vendor/` | original model downloads and licences; third-party code |
-| [`server/`](server/README.md) | the Node API and duel server the game uses today (`pnpm server`) |
+| [`server/`](server/README.md) | the Node accounts API the game uses today (`pnpm server`) |
 | [`tests/`](tests/README.md) | the checks |
 | [`docs/`](docs/README.md) | spec, ideas |
 | [`apps/api`](apps/api/README.md) | accounts, matchmaking, leaderboard, shop: Node + TypeScript (Fastify) |
@@ -25,6 +25,8 @@ Other assets and their licences: see `CREDITS.md`.
 
 Commands: `pnpm install`, `pnpm gen` (protocol -> TypeScript), `pnpm dev:api`, `pnpm test:api`, `pnpm typecheck`, `pnpm test:game-server`, `docker compose up -d` (Postgres + Redis).
 Copy `.env.example` to `.env` first.
+
+`pnpm server` (accounts and online play) needs PostgreSQL with a database called `sniper`, and `DATABASE_URL` and `JWT_SECRET` in `.env`; see [server/README.md](server/README.md).
 
 ## عقل البوت (Claude)
 

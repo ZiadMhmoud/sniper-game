@@ -8,12 +8,17 @@ import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { makeSky } from '../world/sky.js';
+import { ktx2 } from '../world/gltf.js';
 import { settings, PIXEL_CAP } from '../shared/settings.js';
+import { state } from './state.js';
+import { getRulePolicy } from './rules.js';
 
 // ---------- scene ----------
 export const cfg = settings();
 export const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2, PIXEL_CAP[cfg.quality] ?? Infinity));
+const RATIO = Math.min(devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2, PIXEL_CAP[cfg.quality] ?? Infinity);
+renderer.setPixelRatio(RATIO);
+ktx2.detectSupport(renderer);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;   // highlights roll off instead of clipping
@@ -79,11 +84,17 @@ sun.shadow.mapSize.set(4096, 4096);
 sun.shadow.bias = -.0004; sun.shadow.normalBias = .03;   // without these the floor shows stripes
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 50, bottom: -50, far: 90 });
 scene.add(sun);
+if (getRulePolicy(state).fog) {             // تحدي الضباب: the other roof fades into the dusk
+  scene.fog = new THREE.Fog(0xb07a60, 5, 58);
+  sun.color.set(0xff9a5a); sun.intensity = 1.5; renderer.toneMappingExposure = .95;
+}
 
 export const ray = new THREE.Raycaster();   // واحد بيتشارك لكل فحوصات الرصاص والرؤية
 
 const resize = () => { renderer.setSize(innerWidth, innerHeight); composer?.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
+
+export const setResolution = part => { renderer.setPixelRatio(RATIO * part); composer?.setPixelRatio(RATIO * part); };
 
 export function render(dt) {
   composer ? (grade.uniforms.time.value = performance.now() % 1000,

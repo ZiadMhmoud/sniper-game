@@ -4,8 +4,10 @@ server-rs/target/
 .env*
 assets/kit-cidade/
 assets/retro-town/
+assets/original/
 polygame/
 public/Swat.fbx
+public/chars/
 public/anim/
 public/npc/
 Paladin J Nordstrom.fbx

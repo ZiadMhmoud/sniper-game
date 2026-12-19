@@ -2,6 +2,8 @@
 // كل الإحداثيات على السطح الأول؛ اللعبة بتعكسها على سطحه (+z ناحيتك)
 const LANE = -4.7;                       // ممر فاضي ورا كل السواتر
 const BRIDGE_WAY = [[-5, -1], [-9.5, -1], [-15.9, -1], [-15.9, 3]];
+// the footbridge on the right: round the tank and the room, through the door and across
+const ANNEX_WAY = [[.8, -.25], [5, -.25], [5, 3.2], [9.5, 3.2], [15.4, 3.2]];
 export const SPOTS = [
   { hide: [-2.5, -1.75], peek: [-2.5, -1.75], crouch: true,  path: [] },
   { hide: [-6, .5],     peek: [-4.5, .5],   crouch: false, path: [] },
@@ -9,8 +11,11 @@ export const SPOTS = [
   { hide: [-3.5, 1.1],  peek: [-3.5, 1.1],  crouch: true,  path: [[-4.7, .4]] },
   { hide: [-1.4, 5.55], peek: [-1.4, 5.55], crouch: true,  path: [[.5, .5], [-1.4, 1.2]] },   // ورا السور القدامي
   // سطح العمارة اللي جنبه (عبر الكوبري): ورا سورها القدامي
-  { hide: [-17, 4.25],  peek: [-17, 4.25],  crouch: true,  path: BRIDGE_WAY },
-  { hide: [-19.3, 4.25], peek: [-19.3, 4.25], crouch: true, path: BRIDGE_WAY },
+  { hide: [-17, 4.25],  peek: [-17, 4.25],  crouch: true,  path: BRIDGE_WAY, pull: 1.2 },
+  { hide: [-19.3, 4.25], peek: [-19.3, 4.25], crouch: true, path: BRIDGE_WAY, pull: 1.2 },
+  // سطح العمارة اللي على اليمين: ورا السور القصير، وورا السور الطويل. pull سالب: مشوار طويل، فيروحه أقل
+  { hide: [16.6, 3.8],  peek: [16.6, 3.8],  crouch: true,  path: ANNEX_WAY, pull: -.8 },
+  { hide: [16.5, .2], peek: [17.95, .2], crouch: false, path: [...ANNEX_WAY, [18, 2], [17.9, .2]], pull: -.8 },
 ];
 const between = (a, b) => a + Math.random() * (b - a);
 
@@ -36,7 +41,7 @@ export function makeBot() {
   };
   // best rated spot, with some luck so it cannot be predicted
   const relocate = () => {
-    const options = SPOTS.map((spot, i) => ({ i, score: (bot.rate?.(spot) ?? 0) + Math.random() * 1.8 + (spot.path === BRIDGE_WAY ? 1.2 : 0) - (bot.recent.includes(i) ? 1.6 : 0) })).filter(o => o.i !== bot.spot);
+    const options = SPOTS.map((spot, i) => ({ i, score: (bot.rate?.(spot) ?? 0) + Math.random() * 1.8 + (spot.pull ?? 0) - (bot.recent.includes(i) ? 1.6 : 0) })).filter(o => o.i !== bot.spot);
     go(options.sort((a, b) => b.score - a.score)[0].i);
   };
   const duck = seconds => { bot.state = 'hide'; bot.wait = seconds * bot.style.hide; };
@@ -47,9 +52,10 @@ export function makeBot() {
     if (wounded || Math.random() < .5) relocate();
     else duck(between(1, 2.5));
   };
-  bot.reset = () => {                              // a new round: a new personality
-    const style = anyStyle();
-    Object.assign(bot, { state: 'hide', wait: between(1.2, 2.4) * style.hide, route: [], alert: 0, recent: [], queued: 0, style, favour: [] });
+  bot.reset = () => {                              // keep the active master plan for the whole match if one exists
+    const style = bot.masterPlan ? bot.style : anyStyle();
+    const favour = bot.masterPlan ? (bot.favour ?? []) : [];
+    Object.assign(bot, { state: 'hide', wait: between(1.2, 2.4) * style.hide, route: [], alert: 0, recent: [], queued: 0, style, favour });
   };
 
   // pos: position on the first roof. world: sees() = clear line to the player,

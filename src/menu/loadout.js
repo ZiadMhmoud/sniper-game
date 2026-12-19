@@ -1,11 +1,33 @@
 // شاشة الشخصية واللبس وشاشة السلاح: شراء وتجهيز
 import { $, toast } from './ui.js';
-import { me, save, showCoins } from './session.js';
+import { me, save, showCoins, storeSession } from './session.js';
+import { api } from '../shared/api-client.js';
+import { pickProgress } from '../shared/progress.js';
 import { screens } from './nav.js';
 import { CHARS, OUTFITS, GUNS, STAT_LABELS } from './menu-data.js';
 
 export const owns = (kind, i) => me.owned[kind].includes(i);
+// characters are bought and put on by the server only
+let busy = false;
+export async function activateChar(i, equip = true) {
+  if (!me.token) return toast('الشخصيات بتتفعّل من السيرفر: سجّل دخول وهو شغال'), false;
+  if (busy) return false;
+  busy = true;
+  try {
+    await api('POST', '/progress', { progress: pickProgress(me) });   // the coins earned on this device go up first
+    const { progress } = await api('POST', '/char', { i, equip });
+    Object.assign(me, progress);
+    storeSession(me);
+    showCoins();
+    return true;
+  } catch (e) {
+    toast(e.message);
+    return false;
+  } finally { busy = false; }
+}
+
 function act(kind, list, i, after) {
+  if (kind === 'char') return void activateChar(i).then((ok) => ok && after());
   const item = list[i];
   if (!owns(kind, i)) {
     if (me.coins < item.price) return toast('عملات مش كفاية');
@@ -23,6 +45,8 @@ const label = (kind, i, price) => (me.loadout[kind] === i ? 'مجهّز' : owns(
 let tab = 'char';
 const pick = { char: 0, outfit: 0, weapon: 0 }; // highlighted card, not necessarily equipped
 const LISTS = { char: CHARS, outfit: OUTFITS };
+// what the 3D preview wears: the highlighted card on top of what is equipped
+export const previewLoadout = () => ({ ...me.loadout, [tab]: pick[tab] });
 
 function renderChar() {
   const list = LISTS[tab];

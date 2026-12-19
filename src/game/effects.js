@@ -1,6 +1,7 @@
 // كل اللي بيحصل في العالم حوالين الضرب: الطيارات، التكسير، الإزاز، الفوارغ، الناس في الشارع، أثر الطلقة، وأصوات الطلقة
 import * as THREE from 'three';
 import { makePlanes } from '../actors/planes.js';
+import { makeBirds } from '../actors/birds.js';
 import { makePeople } from '../actors/people.js';
 import { makeDestruction } from '../effects/destruction.js';
 import { makeHitFx } from '../effects/hitfx.js';
@@ -15,6 +16,10 @@ import { player, foe } from './actors.js';
 import { state } from './state.js';
 
 export const tracers = makeTracers(scene);
+function support(x, y, z) {
+  const hit = new THREE.Raycaster(new THREE.Vector3(x, y, z), new THREE.Vector3(0, -1, 0), 0, 80).intersectObjects(solidForBullets, false)[0];
+  return Math.max(hit ? hit.point.y : STREET_Y, destruction.topAt(x, z));
+}
 // planes: shoot one and it comes down on the other player (and the bot does the same to you). Offline only
 export const planes = makePlanes(scene, {
   active: () => state.online === null && state.fighting,
@@ -26,10 +31,7 @@ export const planes = makePlanes(scene, {
       if (house && (!hit || house.d < hit.distance)) return house;
       return hit && { point: hit.point, normal: hit.face.normal.clone().transformDirection(hit.object.matrixWorld) };
     },
-    support(x, y, z) {
-      const hit = new THREE.Raycaster(new THREE.Vector3(x, y, z), new THREE.Vector3(0, -1, 0), 0, 80).intersectObjects(solidForBullets, false)[0];
-      return Math.max(hit ? hit.point.y : STREET_Y, destruction.topAt(x, z));
-    },
+    support,
     spawn: () => sfx.flyby(),
     fall: plane => sfx.fall(3),
     warn: plane => { if (plane.landing.distanceTo(player.pos) < 22) state.message = 'طيارة بتقع قريب منك! اجري بره الدايرة الحمرا'; },
@@ -40,6 +42,7 @@ export const planes = makePlanes(scene, {
     },
   },
 });
+export const birds = makeBirds(scene, { hooks: { support, puff: planes.puff } });
 export const destruction = makeDestruction(scene, { solid: solidForBullets, boxes, puff: planes.puff, enabled: () => state.online === null, sound: sfx.hit,
   floor: (x, z) => onDeck(x, z, 0) ? 0 : STREET_Y });
 destruction.setNeighbours(neighbours);

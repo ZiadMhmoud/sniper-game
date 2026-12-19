@@ -1,6 +1,12 @@
 // The menu's and the game's way to the accounts API (api.js). The token lives in the saved session.
-const base = () => `http://${location.hostname}:2568`;   // same machine as the game server
-export const token = () => { try { return JSON.parse(localStorage.getItem('sniper.session'))?.token ?? null; } catch { return null; } };
+// Production: Caddy terminates HTTPS and proxies /api to the account service.
+// Local development: keep the existing separate 2568 HTTP port.
+const base = () => location.protocol === 'https:' || (location.protocol === 'http:' && !location.port)
+  ? `${location.origin}/api`
+  : `http://${location.hostname}:2568`;
+const saved = () => { try { return JSON.parse(localStorage.getItem('sniper.session')); } catch { return null; } };
+export const token = () => saved()?.token ?? null;
+export const playerName = () => saved()?.name ?? '';
 
 const reads = new Map();   // GET path -> { at, data }: the friends, requests and top lists are asked for again and again as tabs switch
 const FRESH_MS = 10_000;

@@ -1,14 +1,18 @@
-// الكاميرا: أول / تالت شخص، السكوب، الترنح والاهتزاز، ومتدخلش جوه الحيطان
+// الكاميرا: أول / تالت شخص، السكوب، الترنح والاهتزاز، ومتدخلش جوه الحيطان. كل الانتقالات ناعمة
 import * as THREE from 'three';
 import { scene, camera, ray } from './renderer.js';
 import { solidForBullets } from './level.js';
 import { player, me } from './actors.js';
-import { onDeck } from './physics.js';
-import { state, $, ZOOM } from './state.js';
+import { onDeck, STAND } from './physics.js';
+import { gunNow } from './arsenal.js';
+import { state, keys, $, ZOOM } from './state.js';
 
 // third-person camera sits behind the shoulder; a wall in between pulls it in so it never ends up inside one
 const BEHIND = new THREE.Vector3(-.7, .4, 2.6), WALL_GAP = .35;
-export function pullBack() {
+// what eases from frame to frame. With no dt (a single still shot) everything jumps to where it is going
+let back = 0, height = STAND, fov = 70;
+const ease = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
+export function pullBack(dt = Infinity) {
   scene.updateMatrixWorld();
   const way = BEHIND.clone().applyEuler(camera.rotation), len = way.length();
   ray.set(camera.position, way.normalize()); ray.far = len + WALL_GAP;
@@ -19,16 +23,21 @@ export function pullBack() {
   for (let t = .15; t <= reach; t += .15) {
     if (!onDeck(camera.position.x + way.x * t, camera.position.z + way.z * t, .2)) { reach = Math.max(0, t - .15); break; }
   }
-  camera.position.addScaledVector(way, reach);
+  back = reach < back ? reach : ease(back, reach, 6, dt);     // a wall pushes it in at once, letting go is gradual
+  camera.position.addScaledVector(way, back);
 }
 
-export function updateCamera(sway) {
+export function updateCamera(sway, dt = Infinity) {
   const eyeView = (state.firstPerson || state.scoped) && state.myDead < 0 && performance.now() / 1000 > state.tauntUntil;   // a taunt is watched from outside
   me.visible = !eyeView;
-  camera.rotation.set(state.pitch + Math.sin(state.time * 2.3) * sway, state.yaw + Math.PI + Math.sin(state.time * 1.4) * sway, 0);
-  camera.fov = state.scoped ? ZOOM[state.zoom] : 70; camera.updateProjectionMatrix();
-  camera.position.copy(player.pos); camera.position.y += player.h - .15;
-  if (!eyeView) pullBack();
+  state.recoil = ease(state.recoil, 0, 7, dt);                // the kick settles back to where you were aiming
+  camera.rotation.set(state.pitch + state.recoil + Math.sin(state.time * 2.3) * sway, state.yaw + Math.PI + Math.sin(state.time * 1.4) * sway, 0);
+  const running = (keys.ShiftLeft || keys.TouchRun) && state.myDead < 0 && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(k => keys[k]);
+  fov = ease(fov, state.scoped ? ZOOM[state.zoom] * gunNow().zoom : running ? 77 : 70, 14, dt);
+  camera.fov = fov; camera.updateProjectionMatrix();
+  height = ease(height, player.h, 14, dt);                     // crouching and standing glide instead of jumping
+  camera.position.copy(player.pos); camera.position.y += height - .15;
+  if (eyeView) back = 0; else pullBack(dt);                    // leaving the scope glides out from the eye
   $('scope').style.display = state.scoped && !state.firstPerson ? 'block' : 'none';
   $('sight').style.display = state.scoped && state.firstPerson ? 'block' : 'none';
   $('dot').style.display = state.scoped ? 'none' : 'block';

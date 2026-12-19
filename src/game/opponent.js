@@ -8,9 +8,12 @@ import { solidForBullets } from './level.js';
 import { player, me, foe, foeBody, bot, eyeOf, fitHitbox } from './actors.js';
 import { planes, fx, tracers, castShot, bang } from './effects.js';
 import { stains, stain, updateDrops } from './blood.js';
-import { land } from './combat.js';
+import { incoming } from './combat.js';
+import { SPEED } from '../effects/tracer.js';
 import { memory, MEMORY, askBrain } from './learning.js';
 import { state, keys } from './state.js';
+import { getRulePolicy } from './rules.js';
+import { activeModeManagesMatch } from './modes.js';
 
 let aimedShots = 0, lastSeen = new THREE.Vector3();   // the opponent zeroes in while you stay put
 function clear(from, to) {                            // nothing solid between the two points
@@ -39,7 +42,7 @@ function watched() {
   return camera.getWorldDirection(new THREE.Vector3()).angleTo(to) < .05;
 }
 export function placeFoe() {
-  if (state.online !== null) return;                  // a person says where they are
+  if (state.online !== null || activeModeManagesMatch(state)) return;
   bot.reset();
   aimedShots = 0;
   if (state.fighting) { localStorage.setItem(MEMORY, JSON.stringify(memory.data)); askBrain(); }
@@ -97,16 +100,18 @@ export function updateFoe(dt) {
       const at = character ? character.userData.bones.Hips.getWorldPosition(new THREE.Vector3()) : foe.position;
       stain(at.x, at.z, .55);
     }
-    if (state.dead > (state.online === null ? 5 : 4)) {         // a person is back after their own 4 s
+    if (!activeModeManagesMatch(state) && state.dead > (state.online === null ? 5 : 4)) {
       state.dead = -1; state.hp = 100; foe.rotation.x = 0;
       for (const m of stains.splice(0)) m.removeFromParent();
       placeFoe();
     }
   }
-  const moving = state.online !== null ? movePeer(dt) : state.fighting && state.dead < 0 ? moveFoe(dt) : null;
+  if (activeModeManagesMatch(state) && state.online === null) foe.rotation.y = Math.atan2(player.pos.x - foe.position.x, player.pos.z - foe.position.z);
+  const moving = state.online !== null ? movePeer(dt) : state.fighting && !activeModeManagesMatch(state) && state.dead < 0 ? moveFoe(dt) : null;
   character?.userData.die(state.dead);
+  const vault = state.dead < 0 ? state.peer?.vault ?? null : null;     // only a person online vaults
   const crouched = foeBody.h < STAND;
-  character?.userData.pose(dt, { moving, drop: crouched && state.dead < 0 ? .72 : 0, relaxed: state.online === null && state.fighting && bot.state === 'hide' });
+  character?.userData.pose(dt, { vault, moving: vault === null ? moving : null, drop: crouched && state.dead < 0 ? .72 : 0, relaxed: state.online === null && state.fighting && !activeModeManagesMatch(state) && bot.state === 'hide' });
   fitHitbox(foe, state.dead < 0 ? foeBody.h : STAND);
 }
 export function exposed() {                            // can the opponent see your head or chest?
@@ -116,7 +121,7 @@ export function exposed() {                            // can the opponent see y
 }
 // the bot picks its moment: it shoots a plane when the crash would land on you, and runs when one is coming down on it
 export function botPlane(dt) {
-  if (state.online !== null || !state.fighting || state.hp <= 0 || state.myDead >= 0) return;
+  if (state.online !== null || activeModeManagesMatch(state) || !state.fighting || state.hp <= 0 || state.myDead >= 0) return;
   for (const plane of planes.planes) {
     if (plane.state === 'fall') {
       if (!plane.botSaw && plane.landing.distanceTo(foe.position) < planes.BLAST + 2) { plane.botSaw = true; bot.scare(true); }
@@ -130,22 +135,22 @@ export function botPlane(dt) {
     tracers.fire(from, plane.root.position.clone(), () => { if (planes.planes.includes(plane)) planes.shoot(plane, plane.root.position.clone().sub(from).normalize()); });
   }
 }
-function foeFires(from, at) {
+export function foeFires(from, at, wild) {
   const running = keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || !player.grounded;
   aimedShots = player.pos.distanceTo(lastSeen) < 1 ? aimedShots + 1 : 0;
   lastSeen.copy(player.pos);
   const known = memory.habit(player.pos);
-  const spread = running ? .55 : Math.max(.08, .42 * .6 ** aimedShots) * (1 - .4 * known);   // moving makes you harder to hit, habits easier
+  const rough = getRulePolicy(state).botRoughness;       // the weather bothers it too
+  const spread = wild ?? rough * (running ? .55 : Math.max(.08, .42 * .6 ** aimedShots) * (1 - .4 * known));   // moving makes you harder to hit, habits easier
+  at.addScaledVector(playerVel, from.distanceTo(at) / SPEED);                  // leads a walking target; changing direction dodges it
   if (!running && (state.scoped || known > .5) && Math.random() < .35) at.y += .3;        // a still target in a place it knows: go for the head
   at.x += (Math.random() - .5) * spread; at.y += (Math.random() - .5) * spread;
   scene.updateMatrixWorld();
   const dir = at.sub(from).normalize();
   ray.set(from, dir);
-  const hit = castShot([me.userData.head, me.userData.body, ...fx.panes, ...solidForBullets]);
-  const end = hit?.point ?? from.clone().addScaledVector(dir, 60);
+  const wall = castShot([...fx.panes, ...solidForBullets]);
+  const end = wall?.point ?? from.clone().addScaledVector(dir, 60);
   foe.userData.character?.userData.fire();
   bang(.45);
-  // the shot lands when the bullet gets there
-  const near = new THREE.Line3(from, end).closestPointToPoint(camera.position, true, new THREE.Vector3()).distanceTo(camera.position);
-  tracers.fire(from, end, () => land(hit, near));
+  incoming(from, end, wall);                        // whether it hits me is settled when it gets to me
 }

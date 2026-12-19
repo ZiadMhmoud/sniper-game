@@ -9,11 +9,11 @@ export function stickKeys(dx, dy) {
   return { KeyW: on && dy < -side, KeyS: on && dy > side, KeyA: on && dx < -side, KeyD: on && dx > side, TouchRun: d > RUN };
 }
 
-export function makeTouch(root, { keys, look, fire, scope, zoom, pause }) {
+export function makeTouch(root, { keys, look, fire, scope, zoom, pause, wheel }) {
   const press = (code, down) => { if (!!keys[code] !== down) dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { code })); };
   const pointers = new Map(), stick = root.querySelector('#stick'), knob = stick.firstElementChild;
   let walking = null;                                   // the pointer on the stick
-  const actions = { fire, scope, zoom, pause,
+  const actions = { fire, scope, zoom, pause, wheel,
     KeyC: el => { press('KeyC', !keys.KeyC); el.classList.toggle('on', !!keys.KeyC); },     // crouch stays down until tapped again
     KeyR: () => { press('KeyR', true); press('KeyR', false); } };
   const held = new Set(['Space', 'ShiftLeft']);

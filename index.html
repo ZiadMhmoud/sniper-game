@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="./src/game/game.css">
 </head>
 <body>
-<p>اضغط على الشاشة · W A S D حركة · Space نط · C توطي وتستخبى · Shift جري · V الكاميرا<br>كليك يمين سكوب · العجلة تقريب · كليك شمال ضرب · Shift في السكوب كتم النفس · R تعمير · N جيم جديد</p>
+<p>اضغط على الشاشة · W A S D حركة · Space نط · C توطي وتستخبى · Shift جري · V الكاميرا<br>كليك يمين سكوب · العجلة تقريب · كليك شمال ضرب · Shift في السكوب كتم النفس · R تعمير · Q (مطوّل) أو ضغطة البكرة عجلة الأسلحة · N جيم جديد</p>
 <svg id="scope" viewBox="-500 -500 1000 1000" aria-hidden="true">
   <defs>
     <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4d51"/><stop offset=".45" stop-color="#17181a"/><stop offset="1" stop-color="#050506"/></linearGradient>
@@ -53,18 +53,29 @@
   <path d="M-120 355 H120" stroke="#24272a" stroke-width="24" stroke-dasharray="9 4"/>
 </svg>
 <div id="hurt"></div><div id="dot"></div>
+<div id="count" role="status" hidden></div>
 <div id="touch" hidden><div id="stick"><i></i></div>
-  <button type="button" data-b="fire">ضرب</button><button type="button" data-b="scope">سكوب</button><button type="button" data-b="Space">نط</button><button type="button" data-b="KeyC">توطي</button><button type="button" data-b="KeyR">تعمير</button><button type="button" class="s" data-b="ShiftLeft">نفَس</button><button type="button" class="s" data-b="zoom">تقريب</button><button type="button" data-b="pause" aria-label="إيقاف مؤقت">❚❚</button>
+  <button type="button" data-b="fire">ضرب</button><button type="button" data-b="scope">سكوب</button><button type="button" data-b="Space">نط</button><button type="button" data-b="KeyC">توطي</button><button type="button" data-b="KeyR">تعمير</button><button type="button" class="s" data-b="ShiftLeft">نفَس</button><button type="button" class="s" data-b="zoom">تقريب</button><button type="button" data-b="wheel">سلاح</button><button type="button" data-b="pause" aria-label="إيقاف مؤقت">❚❚</button>
 </div>
-<button id="taunt" type="button">😜 استفزاز (Y)</button>
-<div id="tauntMenu" hidden><div>💃 رقصة طويلة</div><div>📣 صيحة تحدّي</div><div>🥊 ضرب الصدر</div><div>🖐️ إشارة طرد</div><small>↑ ↓ اختار · Enter نفّذ · Esc اقفل</small></div>
+<div id="wheel" hidden></div>
+<svg hidden aria-hidden="true">
+  <symbol id="i-wheel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M4.2 16.5l5.2-3M19.8 16.5l-5.2-3"/></symbol>
+  <symbol id="i-taunt" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7.5 13.5h9a4.5 4.5 0 0 1-9 0zM8 10l1.500-1.500L11 10M13 10l1.500-1.500L16 10"/></symbol>
+  <symbol id="i-dance" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="2"/><path d="M12 8.500l-1 6 4 2.500 1 4.500M11 14.500L7 20.500M12 9.500l-5 1.500-2.500-3M12 9.500l4 1.500 3.500-3.500"/></symbol>
+  <symbol id="i-shout" viewBox="0 0 24 24"><path d="M3 10v4h3l9 5V5l-9 5zM7 14.500l1.500 5.500h3L10 16M18.500 9a4.500 4.500 0 0 1 0 6"/></symbol>
+  <symbol id="i-fist" viewBox="0 0 24 24"><path d="M7 12V7.500a1.500 1.500 0 0 1 3 0V11M10 10V6a1.500 1.500 0 0 1 3 0v5M13 10V7a1.500 1.500 0 0 1 3 0v4M16 9.500a1.500 1.500 0 0 1 3 0V14c0 4-3 7-7 7s-6-3-7-6l-1-3c1-1.500 2.500-1 4 .500"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24"><path d="M8 13V6a1.500 1.500 0 0 1 3 0v5-6.500a1.500 1.500 0 0 1 3 0V11 6a1.500 1.500 0 0 1 3 0v8.500c0 4-2.500 6.500-6 6.500-3 0-4.500-1.500-6-4l-2-3.500c1-1.500 2.500-1 4 1M20 5l2-2M20.500 9H23"/></symbol>
+</svg>
+<button id="taunt" class="act" type="button"><svg class="ic" aria-hidden="true"><use href="#i-taunt"/></svg><span>استفزاز</span><kbd>Y</kbd></button>
+<button id="wheelBtn" class="act" type="button"><svg class="ic" aria-hidden="true"><use href="#i-wheel"/></svg><span>الأسلحة</span><kbd>Q</kbd></button>
+<div id="tauntMenu" hidden><div><svg class="ic" aria-hidden="true"><use href="#i-dance"/></svg>رقصة طويلة</div><div><svg class="ic" aria-hidden="true"><use href="#i-shout"/></svg>صيحة تحدّي</div><div><svg class="ic" aria-hidden="true"><use href="#i-fist"/></svg>ضرب الصدر</div><div><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg>إشارة طرد</div><small>↑ ↓ اختار · Enter نفّذ · Esc اقفل</small></div>
 <div id="loading"><img src="assets/loading.webp" alt=""><div class="shade"></div><div class="lt"><h1>قنّاص السطوح</h1><div class="lbar"><i id="lfill"></i></div><div class="row"><span id="lstate">بنحمّل الموارد</span><b id="lpct">0%</b></div></div></div>
 <div id="pause" class="ov"><div class="box">
   <div class="sp"><h2>متوقف مؤقتاً</h2><span class="sub" id="pRound"></span></div>
-  <div class="sc"><span>إنت</span><b id="pScore"></b><span>الخصم</span></div>
+  <div class="sc"><span>إنت</span><b id="pScore"></b><span class="foename">الخصم</span></div>
   <button class="go" id="pResume">متابعة</button>
   <button id="pSettings">الإعدادات</button>
-  <div id="pSet" hidden><label>الصوت العام<input id="p-volume" type="range" min="0" max="100"></label><label>حساسية التصويب<input id="p-aim" type="range" min="0" max="100"></label><label>حساسية السكوب<input id="p-scope" type="range" min="0" max="100"></label></div>
+  <div id="pSet" hidden><label>الصوت العام<input id="p-volume" type="range" min="0" max="100"></label><label>حساسية التصويب<input id="p-aim" type="range" min="0" max="100"></label><label>حساسية تقريب ١<input id="p-scope" type="range" min="0" max="100"></label><label>حساسية تقريب ٢<input id="p-scope2" type="range" min="0" max="100"></label><label class="phone">تنعيم اللمس<input id="p-smooth" type="range" min="0" max="100"></label><label class="phone">تصويب بإمالة الموبايل (جيرو)<input id="p-gyro" type="checkbox"></label><label class="phone">حساسية الجيرو<input id="p-gyroSens" type="range" min="0" max="100"></label></div>
   <button class="bad" id="pExit">خروج للقايمة الرئيسية</button>
   <p class="note"><span id="pEsc">Esc للمتابعة.</span><span id="pNote"> في الأونلاين اللعب مبيقفش: الخصم بيفضل يتحرك وانت واقف.</span></p>
 </div></div>
@@ -73,14 +84,18 @@
   <p class="note" style="font-size:15px">ابعت الكود لصاحبك وهو يدخل بيه، والماتش يبدأ لوحده.</p>
   <div class="codes" id="wCode"></div>
   <div class="st"><i class="pulse" aria-hidden="true"></i><span id="wState">بيتصل بالسيرفر</span></div>
+  <button class="go" id="wPractice">العب ماتش سريع ضد البوت لحد ما يدخل</button>
   <div class="row"><button id="wCopy">انسخ الكود</button><button class="bad" id="wCancel">إلغاء</button></div>
 </div></div>
 <div id="hud">
-  <div id="result"><div class="box"><small>نتيجة الماتش</small><h2 id="rTitle"></h2><div class="rl" id="rRounds"></div><div class="lv" id="rLevel"></div><div class="gain" id="rGain"></div><div class="btns"><button class="go" id="rAgain">ماتش جديد</button><button id="rHome">الرئيسية</button></div></div></div>
-  <div class="card" id="score"><small>إنت</small><b id="points">0 : 0</b><small>الخصم</small><div class="bar" id="foeBar"><i></i></div></div>
-  <div class="card" id="health"><small>دمك</small><b id="hpText">100</b><div class="bar" id="hpBar"><i></i></div></div>
-  <div class="card" id="ammo"><div id="rounds"></div><b id="ammoText">5</b><small id="ammoState">/ 5</small></div>
-  <div id="chips"><span id="hidden" hidden>مستخبي</span><span id="winded" hidden>نفسك اتقطع</span></div>
+  <div class="card" id="hawineHud" hidden><small>الهاوين</small><b id="hawineEnemies">5 زومبي</b><span id="hawineRevives">محاولتان للعودة</span></div>
+  <div id="result"><div class="box"><small>نتيجة الماتش</small><h2 id="rTitle"></h2><div class="rl" id="rRounds"></div><div class="lv" id="rLevel"></div><div class="gain" id="rGain"></div><pre id="rText" hidden></pre><button class="go" id="rShare" type="button" hidden>شارك النتيجة</button><div class="btns"><button class="go" id="rAgain">ماتش جديد</button><button id="rHome">الرئيسية</button></div></div></div>
+  <div class="card" id="score"><small>إنت</small><b id="points">0 : 0</b><small class="foename">الخصم</small><div class="bar" id="foeBar"><i></i></div></div>
+  <div class="card" id="health">
+    <span class="badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="heart" d="M12 21S3 15.500 3 9a4.700 4.700 0 0 1 9-2 4.700 4.700 0 0 1 9 2c0 6.500-9 12-9 12z"/><path class="beat" d="M4 12h4l1.500-3 3 6 2-4 1 1h4.500"/></svg></span>
+    <small>دمك</small><b id="hpText">100</b><div class="bar" id="hpBar"><i></i></div></div>
+  <div class="card" id="ammo"><small id="gunName"></small><div id="rounds"></div><b id="ammoText">5</b><small id="ammoState">/ 5</small></div>
+  <div id="chips"><span id="ruleChip" hidden></span><span id="hidden" hidden>مستخبي</span><span id="winded" hidden>نفسك اتقطع</span></div>
   <div id="toast" role="status"></div>
 </div>
 <script type="module" src="./src/game/main.js"></script>

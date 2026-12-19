@@ -42,7 +42,7 @@ async function renderFriends() {
   try {
     const list = await api('GET', '/friends');
     await refreshBadge(); drawTabs('friends');
-    box.replaceChildren(...(list.length ? list.map((f) => rowOf(f.name, `${f.online ? 'أونلاين' : 'أوفلاين'} · المستوى ${f.level}`, btn('تحدّي', f.online ? 'mini p' : 'mini ghost', () => { open('online'); toast('ابعت الكود لـ' + f.name + ' وخليه يدخل بيه'); }))) : [el('p', 'note', 'لسه معندكش أصدقاء. ابعت طلب من الجنب.')]), el('span', 'note', list.filter((f) => f.online).length + ' من ' + list.length + ' أونلاين دلوقتي'));
+    box.replaceChildren(...(list.length ? list.map((f) => rowOf(f.name, `${f.online ? 'أونلاين' : 'أوفلاين'} · المستوى ${f.level}`, btn('تحدّي', f.online ? 'mini p' : 'mini ghost', () => { open('online'); toast('ابعت الكود لـ' + f.name + ' وخليه يدخل بيه'); }), btn('حذف', 'mini ghost', () => confirm('تشيل ' + f.name + ' من أصحابك؟') && run(() => api('POST', '/unfriend', { name: f.name }), renderFriends)))) : [el('p', 'note', 'لسه معندكش أصدقاء. ابعت طلب من الجنب.')]), el('span', 'note', list.filter((f) => f.online).length + ' من ' + list.length + ' أونلاين دلوقتي'));
   } catch (e) { offline(box, e.message); }
 }
 $('fsend').onclick = () => run(async () => { await api('POST', '/request', { name: $('fname').value.trim() }); $('fname').value = ''; toast('اتبعت الطلب'); }, renderFriends);
@@ -66,7 +66,7 @@ async function renderLeader() {
   if (needLogin(box)) return;
   try {
     const { top, me: you } = await api('GET', '/top');
-    const row = (rank, u, cls) => { const r = el('div', 'trow ' + (cls ?? '') + (rank <= 3 ? ' hi' : '')); r.append(el('b', 'rk', rank), el('span', 'tn', u.name), el('span', 'sub', 'م ' + u.level), el('b', 'tw', u.wins + ' فوز')); return r; };
+    const row = (rank, u, cls) => { const r = el('div', 'trow ' + (cls ?? '') + (rank <= 3 ? ' hi' : '')); r.append(el('b', 'rk', rank), el('span', 'tn', u.name), el('span', 'sub', 'م ' + u.level + ' · ' + u.wins + ' فوز'), el('b', 'tw', u.kills + ' قتلة')); return r; };
     const col = (a, from) => { const c = el('div', 'tcol'); c.append(...a.map((u, i) => row(from + i + 1, u))); return c; };
     box.replaceChildren(col(top.slice(0, 5), 0), col(top.slice(5), 5));
     mine.replaceChildren(...row(you.rank, { ...you, name: 'إنت' }, 'me').children); mine.className = 'trow me'; mine.hidden = false;

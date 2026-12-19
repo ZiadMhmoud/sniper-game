@@ -43,8 +43,14 @@ ${rects(NEAR, '#0d1013', 1)}${windows(NEAR, 2)}
 </svg>`;
 
 const GRAIN = `<svg class="fill grain" aria-hidden="true"><filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#g)"/></svg>`;
+// the home screen's own backdrop: night to orange, two light beams, a flat blocky skyline
+const flat = (fill, list) => `<path fill="${fill}" d="${list.map(([x, y, w]) => `M${x} 200V${y}h${w}V200z`).join('')}"/>`;
+const HOME = `<div class="home-bg"><svg viewBox="0 0 844 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+${flat('#4a2b33', [[0,104,48],[120,120,60],[296,52,40],[372,96,62],[520,70,8],[560,108,70],[650,84,52],[760,116,84]])}
+${flat('#14121f', [[0,150,90],[104,132,66],[196,162,80],[340,124,58],[430,144,92],[522,168,60],[600,136,56],[680,158,74],[774,142,70]])}
+</svg></div>`;
 const HUD = '<i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>';
 
 export function mountScene(el) {
-  el.innerHTML = SKY + SKYLINE + GRAIN + '<div class="finish"></div>' + HUD;
+  el.innerHTML = SKY + SKYLINE + GRAIN + '<div class="finish"></div>' + HUD + HOME;
 }

@@ -3,6 +3,7 @@
 - Retro town models: https://github.com/kayquer/retro-town-buildings-low-poly-3d (CC0 1.0)
 - Three.js 0.170.0: https://threejs.org (MIT)
 - Swat character (Swat.fbx): https://www.mixamo.com (Adobe terms; do not publish the raw file in a public repo)
+- Store characters (public/chars/*.fbx: Ch17, Ch44, Maria J J Ong, Medea by M. Arrebola, Paladin J Nordstrom, Warzombie F Pedroso): Mixamo, downloaded by the user; same terms, not in git. Originals in assets/original/chars, slimmed with tools/slim-assets.mjs
 - Animations (anim/*.fbx: Spat In Face, Pulled From Seat): https://www.mixamo.com (same terms as the character)
 - anim/rifle/*.fbx (Mixamo Slim Shooter Pack + Rifle Idle), same terms
 - public/assets/city/*.glb and assets/kit-cidade: https://github.com/kayquer/kit-cidade-lowpoly (CC0)
@@ -36,3 +37,8 @@
 - **سلاح الـAWP** (`public/assets/weapons/awp.glb`، 13 ميجا): من github.com/kevingil/open-strike (`assets/generated/weapons/awp.glb`). الريبو MIT بس الموديل نفسه مصدره مش متأكد (ASSET_LICENSES.md هناك بتقول إن حقوق الموديلات المستوردة مش متأكدة). **متنشرش اللعبة بيه قبل ما تتأكد من الرخصة.** القناصة الأصلية بالكود لسه في `rifle.js` (`buildDragunov`) كاحتياطي.
 
 - **خامة الخشونة (roughness)** (`public/assets/three-textures/brick_roughness.jpg`، 230 ك): من مستودع github.com/mrdoob/three.js (`examples/textures/brick_roughness.jpg`، tag r170، رخصة MIT). بتكسر لمعان الحيطان في props.js.
+
+- **الحمام والغربان** (`public/assets/birds/pigeon.glb` و`crow.glb`، 725 ك): من github.com/slopwarefactory/terra (`assets/models/creatures/`)، رخصة MIT، Copyright (c) 2026 The Terra Authors. المجسمات اتعملت هناك بأداة Tripo واتحركت بإيدهم. نص الرخصة في `public/assets/birds/LICENSE`.
+- **شنطة الإسعاف** (`public/assets/medkit/`، 2.7 ميجا): "Pick up Medkits" (https://sketchfab.com/3d-models/pick-up-medkits-c0b1f223b55145dfb374af2c9f6a78cd) لـ AK STUDIO (https://sketchfab.com/inven2000)، رخصة CC-BY-4.0 (لازم ذكر اسم صاحبها). النسخة من github.com/RealAbdurRehman/decay (`public/Drops/Health/`).
+
+- **ضغط الأصول** (`tools/slim-assets.mjs`): مجسمات GLB اتضغطت بـ meshopt وخاماتها اتحولت KTX2 واتصغّرت، وأرض العشب بقت `grasslight-big.ktx2` (اتعدّلت صيغتها، CC-BY 3.0)، وصور ملفات Mixamo اتصغّرت. الأصول الأصلية في `assets/original/` (مش في git). مترجم KTX2 في `public/basis/` من three.js (Basis Universal، Apache 2.0).

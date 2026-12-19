@@ -61,14 +61,14 @@ export function makeDestruction(scene, { solid, boxes, puff, floor, enabled, sou
     falling.push(n);
   }
   const size = new THREE.Vector3(), mid = new THREE.Vector3();
-  // an explosion at `at`: cover nearby breaks, a building it is touching falls down
-  function blast(at, radius) {
+  // an explosion at `at`: cover nearby breaks, a building it is touching falls down (houses: false for a small one)
+  function blast(at, radius, houses = true) {
     if (!enabled()) return;
     for (const cover of covers) {
       if (cover.gone) continue;
       if (cover.meshes.some(m => new THREE.Box3().setFromObject(m).distanceToPoint(at) < radius * .8)) destroy(cover);
     }
-    for (const n of neighbours) if (!n.fallen && n.box.distanceToPoint(at) < 4.5) collapse(n, at);
+    if (houses) for (const n of neighbours) if (!n.fallen && n.box.distanceToPoint(at) < 4.5) collapse(n, at);
   }
 
   // does the segment from -> to enter a standing building? { point, normal } like a raycast hit

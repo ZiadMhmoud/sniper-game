@@ -1,12 +1,12 @@
 // عربيات من mint.gg (CC0): وشها ناحية +Z وطولها 1.9 في الملف، فبنمدها لطولها الحقيقي
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './gltf.js';
 
 const LENGTH = {                      // metres, nose to tail
   'egyptian-microbus': 4.7, 'white-taxi-sedan': 4.4, '1980s-boxy-sedan': 4.3,
   'silver-sedan-car': 4.6, 'red-hot-hatchback': 4.1, 'city-transit-bus': 9.5,
 };
-const loader = new GLTFLoader(), loaded = {};
+const loader = gltfLoader(), loaded = {};
 
 function softShadow() {
   const c = document.createElement('canvas'); c.width = c.height = 64;

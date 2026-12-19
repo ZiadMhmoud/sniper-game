@@ -1,0 +1,14 @@
+{
+  "name": "asset-tools",
+  "private": true,
+  "type": "module",
+  "scripts": { "slim": "node slim-assets.mjs" },
+  "dependencies": {
+    "@gltf-transform/core": "^4",
+    "@gltf-transform/extensions": "^4",
+    "@gltf-transform/functions": "^4",
+    "ktx2-encoder": "^0",
+    "meshoptimizer": "^0",
+    "sharp": "^0"
+  }
+}

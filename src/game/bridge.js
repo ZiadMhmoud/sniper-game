@@ -1,11 +1,12 @@
-// الكوبري بين سطحك وسطح الجيران: بيظبط المجسم ويقرا ارتفاع أرضيته عشان الفيزياء
+// الكوبريين: كوبري الحبال على الشمال (بيظبط المجسم ويقرا ارتفاع أرضيته عشان الفيزياء) وجسر الخشب على اليمين
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { ROOF, ROOF_GAP, BRIDGE, PERCH } from '../world/map.js';
-import { setSag } from './physics.js';
+import { gltfLoader } from '../world/gltf.js';
+import { ROOF, ROOF_GAP, BRIDGE, PERCH, BRIDGE2, ANNEX } from '../world/map.js';
+import { bake } from '../world/bake.js';
+import { setSag, R, WALL } from './physics.js';
 import { scene } from './renderer.js';
 
-const loader = new GLTFLoader();
+const loader = gltfLoader();
 
 // the rope bridge (Mint, CC0): posts end on our roof, stone end on the neighbour's. Its deck height is read off the model for the physics
 loader.loadAsync('assets/city/rope-bridge.glb').then(({ scene: model }) => {
@@ -36,3 +37,25 @@ loader.loadAsync('assets/city/rope-bridge.glb').then(({ scene: model }) => {
   twin.rotation.y += Math.PI; twin.position.set(-model.position.x, model.position.y, ROOF_GAP - model.position.z);
   scene.add(model, twin);
 });
+
+// the footbridge on the right: level planks, posts and two rails, drawn here. Looks only, like the rope bridge
+{
+  const parts = new THREE.Group(), from = ROOF.x - WALL, to = ANNEX.x0 + WALL, long = to - from, side = BRIDGE2.half + R;
+  const unit = new THREE.BoxGeometry(1, 1, 1), wood = [0x8a6038, 0x75502f, 0x4a3220].map(color => new THREE.MeshLambertMaterial({ color }));
+  const piece = (x, y, z, w, h, d, tone) => {
+    const m = new THREE.Mesh(unit, wood[tone]);
+    m.position.set(x, y, BRIDGE2.z + z); m.scale.set(w, h, d); parts.add(m);
+  };
+  const planks = Math.round(long / .32), posts = 5;
+  for (let i = 0; i < planks; i++) piece(from + (i + .5) * long / planks, -.035, 0, long / planks - .03, .07, side * 2, i % 2);
+  for (const s of [-1, 1]) {
+    piece((from + to) / 2, -.17, s * (side - .15), long, .2, .14, 2);                 // the beam under it
+    for (const y of [.55, 1]) piece((from + to) / 2, y, s * side, long, .06, .06, 0);  // rails
+    for (let i = 0; i <= posts; i++) piece(from + .1 + i * (long - .2) / posts, .42, s * side, .1, 1.24, .1, 2);
+  }
+  const near = bake(parts);
+  near.traverse(o => o.castShadow = o.receiveShadow = true);
+  const far = near.clone();                       // the other roof's, mirrored
+  far.rotation.y = Math.PI; far.position.z = ROOF_GAP;
+  scene.add(near, far);
+}
